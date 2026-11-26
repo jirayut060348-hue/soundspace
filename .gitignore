@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.backup-*
+.env.cloud
+public/uploads/*
+!public/uploads/.gitkeep
+
+# เอกสารรายงาน/สไลด์ ไม่ต้องขึ้น GitHub (มีข้อมูลส่วนตัว และ Render ไม่ได้ใช้)
+*.docx
+*.pdf
+*.pptx
+.vscode/

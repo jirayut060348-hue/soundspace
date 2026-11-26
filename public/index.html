@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>🎵 DD MUSIC — จองห้องซ้อมดนตรี</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#7F77DD" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DD Music" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="logo">🎵 DD MUSIC</div>
+    <div class="nav-links" id="nav-links">
+      <a href="#" onclick="showPage('home')">หน้าหลัก</a>
+      <a href="#" onclick="showPage('news')">ประชาสัมพันธ์</a>
+      <a href="#" onclick="showPage('history')" id="nav-history" style="display:none">ประวัติ</a>
+      <a href="#" onclick="showPage('admin')"   id="nav-admin"   style="display:none">Admin</a>
+      <button id="btn-logout" onclick="logout()" style="display:none">ออกจากระบบ</button>
+      <button id="btn-login"  onclick="showPage('login')">เข้าสู่ระบบ</button>
+    </div>
+  </nav>
+
+  <!-- ==================== HOME ==================== -->
+  <div id="page-home" class="page active">
+    <div class="hero">
+      <h1>จองห้องซ้อมดนตรี<br>แบบเรียลไทม์</h1>
+      <p>ตรวจสอบห้องว่าง เลือกเวลา และยืนยันได้ในไม่กี่วินาที</p>
+      <div class="search-bar">
+        <input type="date" id="searchDate" />
+        <select id="searchDur">
+          <option value="1">1 ชั่วโมง</option>
+          <option value="2">2 ชั่วโมง</option>
+          <option value="3">3 ชั่วโมง</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="container">
+      <div id="news-strip"></div>
+      <h2 id="rooms-heading">เลือกห้องซ้อม</h2>
+      <div class="rooms-grid" id="rooms-grid">
+        <p class="loading">กำลังโหลดห้อง...</p>
+      </div>
+
+      <!-- Time slots -->
+      <div id="time-section" style="display:none">
+        <h2>เลือกเวลา — <span id="selected-room-label"></span></h2>
+        <div class="time-grid" id="time-grid"></div>
+      </div>
+
+      <!-- Booking summary -->
+      <div class="booking-summary" id="booking-summary" style="display:none">
+        <h3>สรุปการจอง</h3>
+        <div class="summary-row"><span>ห้อง</span>      <span id="sum-room">—</span></div>
+        <div class="summary-row"><span>วันที่</span>    <span id="sum-date">—</span></div>
+        <div class="summary-row"><span>เวลา</span>      <span id="sum-time">—</span></div>
+        <div class="summary-row"><span>ระยะเวลา</span> <span id="sum-dur">—</span></div>
+        <div class="summary-total"><span>รวม</span>    <span id="sum-total">—</span></div>
+        <button class="btn-primary" onclick="submitBooking()">✅ ยืนยันการจอง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== NEWS (ประชาสัมพันธ์) ==================== -->
+  <div id="page-news" class="page">
+    <div class="news-hero">
+      <h1>ข่าวประชาสัมพันธ์ 📢</h1>
+      <p>ข่าวสาร ประกาศ และเอกสารจากทางร้าน อัปเดตล่าสุดอยู่ด้านบน</p>
+    </div>
+    <div class="container">
+      <div id="news-list"><p class="loading">กำลังโหลด...</p></div>
+    </div>
+  </div>
+
+  <!-- ==================== ดูเอกสาร PDF ของประกาศ ==================== -->
+  <div id="page-doc" class="page">
+    <div class="container doc-page">
+      <button class="doc-back" onclick="closePdf()">‹ กลับไปหน้าประชาสัมพันธ์</button>
+      <div class="doc-head">
+        <div class="doc-title">
+          <h2 id="doc-title"></h2>
+          <p><span class="news-pdf-icon">PDF</span> <span id="doc-name"></span></p>
+        </div>
+        <div class="doc-actions">
+          <a class="btn-secondary" id="doc-open" target="_blank" rel="noopener">เปิดเต็มจอ ↗</a>
+          <a class="btn-primary" id="doc-download" download>ดาวน์โหลด</a>
+        </div>
+      </div>
+      <div class="doc-frame-wrap">
+        <iframe id="doc-frame" title="เอกสาร PDF"></iframe>
+        <!-- มือถือบางรุ่นแสดง PDF ในหน้าเว็บไม่ได้ → ให้กดเปิดไฟล์แทน -->
+        <div class="doc-fallback" id="doc-fallback">
+          <div class="doc-fallback-icon">📄</div>
+          <p>เบราว์เซอร์นี้แสดง PDF ในหน้าเว็บไม่ได้<br>กดปุ่มด้านล่างเพื่อเปิดเอกสาร</p>
+          <a class="btn-primary" id="doc-fallback-open" target="_blank" rel="noopener">เปิดเอกสาร</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOGIN ==================== -->
+  <div id="page-login" class="page">
+    <div class="auth-card">
+      <h2>เข้าสู่ระบบ</h2>
+      <input type="email"    id="login-email"    placeholder="อีเมล" />
+      <input type="password" id="login-password" placeholder="รหัสผ่าน" />
+      <button class="btn-primary" onclick="doLogin()">เข้าสู่ระบบ</button>
+      <p class="auth-switch">ยังไม่มีบัญชี? <a href="#" onclick="showPage('register')">สมัครสมาชิก</a></p>
+      <p class="auth-switch"><a href="#" onclick="showPage('change-password')">เปลี่ยนรหัสผ่าน</a></p>
+      <p id="login-error" class="error-msg"></p>
+    </div>
+  </div>
+
+  <!-- ==================== CHANGE PASSWORD ==================== -->
+  <div id="page-change-password" class="page">
+    <div class="auth-card">
+      <h2>เปลี่ยนรหัสผ่าน</h2>
+      <input type="email"    id="cp-email"    placeholder="อีเมล" />
+      <input type="password" id="cp-old"      placeholder="รหัสผ่านเดิม" />
+      <input type="password" id="cp-new"      placeholder="รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)" />
+      <input type="password" id="cp-confirm"  placeholder="ยืนยันรหัสผ่านใหม่" />
+      <button class="btn-primary" onclick="doChangePassword()">บันทึกรหัสผ่านใหม่</button>
+      <p class="auth-switch"><a href="#" onclick="showPage('login')">กลับไปหน้าเข้าสู่ระบบ</a></p>
+      <p id="cp-error" class="error-msg"></p>
+    </div>
+  </div>
+
+  <!-- ==================== REGISTER ==================== -->
+  <div id="page-register" class="page">
+    <div class="auth-card">
+      <h2>สมัครสมาชิก</h2>
+      <input type="text"     id="reg-name"     placeholder="ชื่อ-นามสกุล" />
+      <input type="email"    id="reg-email"    placeholder="อีเมล" />
+      <input type="tel"      id="reg-phone"    placeholder="เบอร์โทร" />
+      <input type="password" id="reg-password" placeholder="รหัสผ่าน" />
+      <button class="btn-primary" onclick="doRegister()">สมัครสมาชิก</button>
+      <p class="auth-switch">มีบัญชีแล้ว? <a href="#" onclick="showPage('login')">เข้าสู่ระบบ</a></p>
+      <p id="reg-error" class="error-msg"></p>
+    </div>
+  </div>
+
+  <!-- ==================== HISTORY ==================== -->
+  <div id="page-history" class="page">
+    <div class="container">
+      <h2>ประวัติการจอง</h2>
+      <div id="history-list"><p class="loading">กำลังโหลด...</p></div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN ==================== -->
+  <div id="page-admin" class="page">
+    <div class="container">
+      <h2>Admin Dashboard</h2>
+      <div class="stats-row" id="admin-stats"></div>
+
+      <section class="report" id="monthly-report">
+        <div class="report-head">
+          <div>
+            <h3>รายงานประจำเดือน</h3>
+            <p class="report-sub" id="report-title">—</p>
+          </div>
+          <div class="report-actions">
+            <button class="btn-secondary" onclick="shiftReportMonth(-1)" aria-label="เดือนก่อน">‹</button>
+            <input type="month" id="report-month" onchange="loadMonthlyReport()" />
+            <button class="btn-secondary" onclick="shiftReportMonth(1)" aria-label="เดือนถัดไป">›</button>
+            <button class="btn-secondary" onclick="window.print()">พิมพ์ / PDF</button>
+          </div>
+        </div>
+        <div id="report-body"><p class="loading">กำลังโหลด...</p></div>
+      </section>
+
+      <h3 style="margin:20px 0 10px">ข่าวประชาสัมพันธ์</h3>
+      <div class="report-card news-admin">
+        <div id="admin-news"><p class="loading">กำลังโหลด...</p></div>
+        <details class="news-form" id="news-form">
+          <summary id="nf-heading">+ เพิ่มประกาศใหม่</summary>
+          <div class="news-form-grid">
+            <label>หัวข้อ<input type="text" id="nf-title" maxlength="150" placeholder="เช่น ปิดปรับปรุงห้อง C วันที่ 5 ธ.ค." /></label>
+            <label>รายละเอียด<textarea id="nf-body" rows="5" maxlength="5000" placeholder="เขียนเหมือนคุยกับลูกค้า เช่น ช่วงนี้ห้อง C ขอปิดเปลี่ยนชุดกลองใหม่ 1 วันนะครับ"></textarea></label>
+            <label>ไฟล์ PDF (ไม่บังคับ, ไม่เกิน 10MB)<input type="file" id="nf-pdf" accept="application/pdf,.pdf" /></label>
+            <div id="nf-current-pdf" style="display:none"></div>
+            <label class="nf-check"><input type="checkbox" id="nf-pinned" /> 📌 ปักหมุดไว้บนสุด</label>
+          </div>
+          <button class="btn-primary" id="nf-save" onclick="adminSaveNews()">เผยแพร่</button>
+          <button class="btn-secondary" id="nf-cancel" onclick="resetNewsForm()" style="display:none">ยกเลิกการแก้ไข</button>
+          <p class="error-msg" id="nf-msg" style="text-align:left"></p>
+        </details>
+      </div>
+
+      <h3 style="margin:20px 0 10px">รายการจองทั้งหมด</h3>
+      <div id="admin-bookings"><p class="loading">กำลังโหลด...</p></div>
+      <h3 style="margin:20px 0 10px">รายชื่อผู้ใช้</h3>
+      <div id="admin-users"><p class="loading">กำลังโหลด...</p></div>
+    </div>
+  </div>
+
+  <!-- Modal: ดูรูปสลิป (Admin) -->
+  <div class="modal-overlay" id="slip-modal" style="display:none" onclick="if(event.target===this) closeSlipModal()">
+    <div class="modal slip-modal">
+      <img id="slip-modal-img" src="" alt="สลิปโอนเงิน" />
+      <button class="btn-secondary" onclick="closeSlipModal()">ปิด</button>
+    </div>
+  </div>
+
+  <!-- Modal: สำเร็จ -->
+  <div class="modal-overlay" id="modal" style="display:none">
+    <div class="modal">
+      <div class="modal-icon">✅</div>
+      <h3>จองสำเร็จ!</h3>
+      <p>กรุณาอัปโหลดสลิปโอนเงินภายใน 30 นาที</p>
+      <div class="confirm-code" id="modal-code"></div>
+      <label style="font-size:14px;margin-top:16px;display:block">แนบสลิปได้เลย:</label>
+      <input type="file" id="slip-file" accept="image/*" style="margin:8px 0" />
+      <button class="btn-primary" id="slip-btn" onclick="uploadSlip()">อัปโหลดสลิป</button>
+      <button class="btn-secondary" onclick="closeModal()">ปิด</button>
+      <p id="slip-msg" class="error-msg"></p>
+    </div>
+  </div>
+
+  <!-- Modal: ชำระเงินสำเร็จ (หลังอัปโหลดสลิป) แล้วพาไปหน้าประวัติ -->
+  <div class="modal-overlay" id="paid-modal" style="display:none">
+    <div class="modal paid-modal" role="alertdialog" aria-labelledby="paid-title">
+      <div class="paid-check" aria-hidden="true">
+        <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" /><path d="M15 27 l7 7 l15 -16" /></svg>
+      </div>
+      <h3 id="paid-title">ชำระเงินสำเร็จ!</h3>
+      <p>ได้รับสลิปเรียบร้อยแล้ว แอดมินจะตรวจสอบและยืนยันการจองให้เร็วที่สุด</p>
+      <div class="paid-detail">
+        <div><span>รหัสการจอง</span><b id="paid-code"></b></div>
+        <div id="paid-amount-row"><span>ยอดที่ชำระ</span><b id="paid-amount"></b></div>
+      </div>
+      <div class="paid-progress"><span id="paid-bar"></span></div>
+      <p class="paid-countdown" id="paid-countdown"></p>
+      <button class="btn-primary" onclick="goToHistory()">ไปหน้าประวัติเลย</button>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
