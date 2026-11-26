@@ -16,15 +16,16 @@ services:
         generateValue: true     # Render สุ่มให้เอง
       - key: DB_SSL
         value: "true"
+      # ฐานข้อมูล Aiven (ไม่ใช่ความลับ — รหัสผ่านกรอกเองใน Render ด้านล่าง)
       - key: DB_HOST
-        sync: false
+        value: mysql-2e15139e-jirayut060348-b2e2.c.aivencloud.com
       - key: DB_PORT
-        sync: false
+        value: "18861"
       - key: DB_USER
-        sync: false
-      - key: DB_PASSWORD
-        sync: false
+        value: avnadmin
       - key: DB_NAME
+        value: defaultdb
+      - key: DB_PASSWORD
         sync: false
       - key: ADMIN_PASSWORD     # รหัสผ่านแอดมินครั้งแรก (8 ตัวขึ้นไป)
         sync: false
