@@ -838,6 +838,12 @@ button:disabled { opacity: 0.55; cursor: progress; }
   .paid-modal, .paid-check circle, .paid-check path { animation: none; stroke-dashoffset: 0; }
 }
 
+/* ---- ร้านยืนยันการจองแล้ว (ป๊อปอัปให้ลูกค้า) ---- */
+.booked-modal .paid-detail b { text-align: right; }
+.booked-modal .paid-detail + .paid-detail { margin-top: -8px; }
+.modal p.booked-more { font-size: 13px; color: #777; margin: -6px 0 14px; }
+.booked-actions .btn-ghost { width: 100%; }
+
 .slip-modal { max-width: 520px; }
 .slip-modal img {
   width: 100%;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'soundspace-v16';
+const CACHE_NAME = 'soundspace-v17';
 const STATIC_ASSETS = [
   '/',
   '/css/style.css',

@@ -64,7 +64,26 @@ router.patch('/bookings/:id/confirm', authMiddleware, adminOnly, async (req, res
     if (!result.affectedRows)
       return res.status(409).json({ message: 'สถานะการจองเปลี่ยนไปแล้ว กรุณารีเฟรชหน้า' });
     await markBookingHandled(req.params.id);
-    res.json({ message: 'ยืนยันการจองสำเร็จ' });
+
+    // แจ้งลูกค้าว่าจองสำเร็จ → เว็บของลูกค้าเด้งป๊อปอัป "จองห้องสำเร็จแล้ว" + กระดิ่ง
+    // แจ้งไม่สำเร็จก็ไม่กระทบการยืนยัน (การจองยืนยันไปแล้ว)
+    let notified = true;
+    try {
+      const [[b]] = await db.query(
+        `SELECT b.user_id, b.confirm_code, b.booking_date, b.start_time, b.end_time, r.name AS room_name
+         FROM bookings b JOIN rooms r ON b.room_id = r.id WHERE b.id = ?`,
+        [req.params.id]
+      );
+      const n = confirmNotice(b);
+      await db.query(
+        "INSERT INTO notifications (user_id, booking_id, type, title, body) VALUES (?, ?, 'booking_confirmed', ?, ?)",
+        [b.user_id, req.params.id, n.title, n.body]
+      );
+    } catch (err) {
+      notified = false;
+      console.error('Confirm notice failed:', err.message);
+    }
+    res.json({ message: notified ? 'ยืนยันการจองแล้ว แจ้งลูกค้าในเว็บแล้ว' : 'ยืนยันการจองสำเร็จ' });
   } catch (err) {
     serverError(res, err, 'admin/confirm');
   }
@@ -146,6 +165,14 @@ async function emailCancel(b, reason, req) {
     console.error('Email cancel notice failed:', err.message);
     return 'failed';
   }
+}
+
+// ข้อความแจ้งลูกค้าเมื่อร้านยืนยันการจอง
+function confirmNotice(b) {
+  return {
+    title: `จองห้องสำเร็จแล้ว ${b.confirm_code}`,
+    body: `${b.room_name} · ${thaiBookingDate(b.booking_date)} · ${String(b.start_time).slice(0, 5)}–${String(b.end_time).slice(0, 5)} น.`
+  };
 }
 
 // ข้อความแจ้งลูกค้าเมื่อร้านยกเลิกการจอง

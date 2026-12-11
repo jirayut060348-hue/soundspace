@@ -283,6 +283,7 @@ const NOTIF = { items: [], unread: 0, timer: null, loading: false };
 const NOTIF_POLL_MS = 60 * 1000;
 const notifSeenKey = () => 'notifSeen:' + (currentUser?.id ?? '');
 const NOTIF_ICON = {
+  booking_confirmed: '✅',
   booking_cancelled: '❌',
   admin_new_booking: '🎸',
   admin_slip_uploaded: '📎',
@@ -319,15 +320,21 @@ function stopNotifications() {
 // แจ้งเตือนใหม่ที่ยังไม่เคยเด้ง → แสดง toast ครั้งเดียว (จำ id ล่าสุดที่เห็นไว้ในเครื่อง)
 function announceNewNotifications() {
   const seen = Number(localStorage.getItem(notifSeenKey()) || 0);
-  const fresh = NOTIF.items.filter(n => !n.read_at && Number(n.id) > seen);
+  const newOnes = NOTIF.items.filter(n => !n.read_at && Number(n.id) > seen);
   if (!NOTIF.items.length) return;
   localStorage.setItem(notifSeenKey(), Math.max(seen, ...NOTIF.items.map(n => Number(n.id))));
+  if (!newOnes.length) return;
+  if (currentPage === 'history') loadHistory();
+
+  // ร้านยืนยันการจอง → เด้งป๊อปอัป "จองห้องสำเร็จแล้ว!" (เรื่องอื่นยังแจ้งด้วย toast เหมือนเดิม)
+  const confirmed = newOnes.filter(n => n.type === 'booking_confirmed');
+  if (confirmed.length) showBookedModal(confirmed);
+  const fresh = newOnes.filter(n => n.type !== 'booking_confirmed');
   if (!fresh.length) return;
   const forAdmin = fresh.some(isAdminNotice);
   const msg = fresh.length === 1 ? fresh[0].title
     : forAdmin ? `มีแจ้งเตือนใหม่ ${fresh.length} รายการ` : `ร้านยกเลิกการจองของคุณ ${fresh.length} รายการ`;
   toast(msg, forAdmin ? 'info' : 'error', { label: 'ดูรายละเอียด', fn: () => openNotification(fresh[0].id) });
-  if (currentPage === 'history') loadHistory();
   // แอดมินเปิดหน้าจัดการอยู่ → ดึงข้อมูลใหม่ให้รายการจอง/คิวสลิปตรงกับแจ้งเตือน
   if (forAdmin && currentPage === 'admin') loadAdmin({ quiet: true });
 }
@@ -403,7 +410,7 @@ function openNotification(id) {
     else showPage('admin');
     return;
   }
-  HIST.filter = n?.type === 'booking_cancelled' ? 'cancelled' : HIST.filter;
+  HIST.filter = n?.type === 'booking_cancelled' ? 'cancelled' : n?.type === 'booking_confirmed' ? 'upcoming' : HIST.filter;
   HIST.focusBooking = n?.booking_id ?? null;
   showPage('history');
 }
@@ -415,6 +422,34 @@ function markNotificationsRead(list) {
   NOTIF.unread = Math.max(0, NOTIF.unread - unread.length);
   renderNotifications();
   unread.forEach(n => api('PATCH', `/api/notifications/${Number(n.id)}/read`).catch(() => {}));
+}
+
+// ---------- ป๊อปอัป "จองห้องสำเร็จแล้ว!" ----------
+// list = แจ้งเตือน booking_confirmed ที่เพิ่งเข้ามา (ใหม่สุดก่อน) — แสดงรายการล่าสุด ที่เหลือบอกเป็นจำนวน
+const BOOKED = { list: [] };
+
+function showBookedModal(list) {
+  BOOKED.list = list;
+  const n = list[0];
+  const code = String(n.title || '').match(/SND-[A-Z0-9]+/)?.[0] || '';
+  const [room = '', date = '', time = ''] = String(n.body || '').split(' · ');
+  const rows = [['รหัสการจอง', code], ['ห้อง', room], ['วันที่', date], ['เวลา', time]].filter(([, v]) => v);
+  byId('booked-detail').innerHTML = rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+  const more = byId('booked-more');
+  more.hidden = list.length < 2;
+  more.textContent = list.length > 1 ? `และยืนยันแล้วอีก ${list.length - 1} รายการ ดูได้ในหน้าการจองของฉัน` : '';
+  byId('booked-view').onclick = () => { closeBookedModal(); openNotification(Number(n.id)); };
+  if (!byId('site-popup').hidden) closeSitePopup({ silent: true, keepUnseen: true });
+  byId('booked-modal').hidden = false;
+  byId('booked-view').focus();
+}
+
+// ปิด = ลูกค้ารับทราบแล้ว → นับเป็นอ่านแล้ว
+function closeBookedModal() {
+  byId('booked-modal').hidden = true;
+  markNotificationsRead(BOOKED.list);
+  BOOKED.list = [];
+  maybeShowSitePopup();   // ป๊อปอัปรูปหน้าแรกที่ถูกเลื่อนไว้ แสดงต่อได้
 }
 
 // แจ้งเตือนที่ยังไม่อ่านของการจองนี้ (ใช้ติดป้าย "ใหม่" ในหน้าการจองของฉัน)
@@ -448,7 +483,7 @@ async function loadSitePopup() {
 }
 
 function sitePopupBlocked() {
-  return !byId('pay-modal').hidden || !byId('paid-modal').hidden || !byId('drawer').hidden ||
+  return !byId('pay-modal').hidden || !byId('paid-modal').hidden || !byId('booked-modal').hidden || !byId('drawer').hidden ||
     byId('confirm-dialog').style.display === 'flex' || byId('slip-modal').style.display === 'flex';
 }
 
@@ -465,7 +500,8 @@ function showSitePopup(url, { preview = false } = {}) {
   SITEPOP.preview = preview;
   // รอรูปโหลดเสร็จก่อนค่อยเด้ง — ไม่ให้เห็นกล่องว่าง ๆ · รูปเสีย = ไม่แสดง
   img.onload = () => {
-    if (!preview && currentPage !== 'home') return;
+    // ระหว่างรอรูป มีกล่องอื่นเด้งขึ้นมาก่อน (เช่น "จองห้องสำเร็จแล้ว") → ไม่ซ้อน ไว้แสดงหลังปิดกล่องนั้น
+    if (!preview && (currentPage !== 'home' || sitePopupBlocked())) return;
     SITEPOP.returnFocus = document.activeElement;
     pop.hidden = false;
     document.body.classList.add('no-scroll');
@@ -476,13 +512,14 @@ function showSitePopup(url, { preview = false } = {}) {
   img.src = url;
 }
 
-function closeSitePopup({ silent = false } = {}) {
+// keepUnseen = ถูกกล่องอื่นแทรก (ลูกค้ายังไม่ได้ดูจริง) → ไม่จำว่าเห็นแล้ว จะขึ้นใหม่หลังกล่องนั้นปิด
+function closeSitePopup({ silent = false, keepUnseen = false } = {}) {
   const pop = byId('site-popup');
   if (pop.hidden) return;
   pop.classList.remove('open');
   pop.hidden = true;
   document.body.classList.remove('no-scroll');
-  if (!SITEPOP.preview && SITEPOP.data?.version) sessionStorage.setItem(popupSeenKey(SITEPOP.data.version), '1');
+  if (!keepUnseen && !SITEPOP.preview && SITEPOP.data?.version) sessionStorage.setItem(popupSeenKey(SITEPOP.data.version), '1');
   SITEPOP.preview = false;
   if (!silent) SITEPOP.returnFocus?.focus?.({ preventScroll: true });
 }
@@ -1672,6 +1709,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!byId('drawer').hidden) return closeDrawer();
       if (!byId('pay-modal').hidden) return closePayModal();
       if (!byId('paid-modal').hidden) return goToHistory();
+      if (!byId('booked-modal').hidden) return closeBookedModal();
       if (!byId('site-popup').hidden) return closeSitePopup();
     }
     if (e.key === 'Tab') {
@@ -1680,7 +1718,8 @@ document.addEventListener('DOMContentLoaded', () => {
         : !byId('drawer').hidden ? byId('drawer')
         : !byId('site-popup').hidden ? byId('site-popup')
         : !byId('pay-modal').hidden ? byId('pay-modal')
-        : !byId('paid-modal').hidden ? byId('paid-modal') : null;
+        : !byId('paid-modal').hidden ? byId('paid-modal')
+        : !byId('booked-modal').hidden ? byId('booked-modal') : null;
       if (!box) return;
       const items = [...box.querySelectorAll('button, a[href], input, textarea, select, [tabindex="0"]')]
         .filter(el => !el.disabled && el.offsetParent !== null);
@@ -1972,8 +2011,8 @@ async function adminConfirm(id, btn) {
     if (!r.ok) return;
   }
   await runAction(btn, 'กำลังยืนยัน…', async () => {
-    await adminApi('PATCH', `/api/admin/bookings/${encodeURIComponent(id)}/confirm`);
-    toast(`ยืนยันการจอง ${b?.confirm_code || ''} แล้ว`);
+    const res = await adminApi('PATCH', `/api/admin/bookings/${encodeURIComponent(id)}/confirm`);
+    toast(`ยืนยันการจอง ${b?.confirm_code || ''} แล้ว${/แจ้งลูกค้า/.test(res?.message || '') ? ' · ลูกค้าจะเห็นป๊อปอัปแจ้งว่าจองสำเร็จ' : ''}`);
     closeDrawer(true);
     await loadAdmin({ quiet: true });
   });
