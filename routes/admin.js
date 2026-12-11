@@ -5,6 +5,8 @@ const { authMiddleware, EMAIL_RE } = require('./auth');
 const { serverError }    = require('../config/errors');
 const { OPEN_HOUR, CLOSE_HOUR, ALL_SLOTS, todayInBangkok } = require('../config/booking-rules');
 const { sendMail, cancelEmail } = require('../config/mailer');
+const { uploadPopupImage, removePopupImage } = require('../config/popupUpload');
+const { getPopup } = require('./popup');
 const router  = express.Router();
 
 // Middleware: เฉพาะ Admin — เช็กสิทธิ์จากฐานข้อมูล ไม่เชื่อ role ใน token อย่างเดียว
@@ -378,6 +380,43 @@ router.patch('/users/:id/password', authMiddleware, adminOnly, async (req, res) 
     res.json({ message: 'รีเซ็ตรหัสผ่านสำเร็จ' });
   } catch (err) {
     serverError(res, err, 'admin/reset-password');
+  }
+});
+
+// ---- ป๊อปอัปรูปภาพหน้าแรก ----
+// GET /api/admin/popup — สถานะปัจจุบัน (รวมตอนปิดอยู่)
+router.get('/popup', authMiddleware, adminOnly, async (req, res) => {
+  try {
+    const p = await getPopup();
+    const [[row]] = await db.query('SELECT enabled FROM site_popup WHERE id = 1');
+    res.json({ ...p, enabled: !!row?.enabled });
+  } catch (err) {
+    serverError(res, err, 'admin/popup');
+  }
+});
+
+// PUT /api/admin/popup — multipart: image (รูปใหม่, ไม่บังคับ) · enabled ('1' / '0') · remove_image ('1')
+router.put('/popup', authMiddleware, adminOnly, uploadPopupImage, async (req, res) => {
+  const newUrl = req.popupUrl;
+  try {
+    const [[row]] = await db.query('SELECT image_url, enabled FROM site_popup WHERE id = 1');
+    const oldUrl = row?.image_url || null;
+    const image = newUrl || (req.body.remove_image === '1' ? null : oldUrl);
+    const enabled = req.body.enabled === undefined ? !!row?.enabled : req.body.enabled === '1';
+    if (enabled && !image) {
+      removePopupImage(newUrl);
+      return res.status(400).json({ message: 'อัปโหลดรูปก่อน แล้วค่อยเปิดแสดงป๊อปอัป' });
+    }
+    await db.query(
+      `INSERT INTO site_popup (id, image_url, enabled, updated_at) VALUES (1, ?, ?, NOW())
+       ON DUPLICATE KEY UPDATE image_url = VALUES(image_url), enabled = VALUES(enabled), updated_at = NOW()`,
+      [image, enabled ? 1 : 0]
+    );
+    if (oldUrl && oldUrl !== image) removePopupImage(oldUrl);
+    res.json({ message: enabled ? 'บันทึกแล้ว ลูกค้าจะเห็นป๊อปอัปเมื่อเปิดหน้าแรก' : 'บันทึกแล้ว ป๊อปอัปปิดอยู่', ...(await getPopup()), enabled });
+  } catch (err) {
+    removePopupImage(newUrl);
+    serverError(res, err, 'admin/popup-save');
   }
 });
 

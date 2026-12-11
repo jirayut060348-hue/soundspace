@@ -1012,3 +1012,70 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .dropdown .notif-head .link-btn { display: inline; width: auto; padding: 4px 6px; color: #5F56C9; font-size: 13px; white-space: nowrap; }
 .dropdown .notif-item { display: flex; padding: 12px 14px; border-radius: 0; }
 
+
+/* ==================== ป๊อปอัปรูปภาพหน้าแรก ==================== */
+.site-popup {
+  position: fixed; inset: 0; z-index: 995;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, .75);
+  cursor: pointer; outline: none;
+  opacity: 0; transition: opacity .3s ease;
+}
+.site-popup[hidden] { display: none; }
+.site-popup.open { opacity: 1; }
+#site-popup-img {
+  display: block;
+  max-width: 92vw; max-height: 88vh; max-height: 88dvh;
+  width: auto; height: auto; object-fit: contain;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, .6);
+  transform: scale(.94); transition: transform .35s cubic-bezier(.2, .8, .2, 1);
+  user-select: none; -webkit-user-drag: none;
+}
+.site-popup.open #site-popup-img { transform: none; }
+.site-popup-close {
+  position: fixed; top: 14px; right: 14px; z-index: 1;
+  width: 40px; height: 40px; border-radius: 50%;
+  border: none; background: rgba(255, 255, 255, .14); color: #fff;
+  font-size: 18px; line-height: 1; cursor: pointer;
+  transition: background .15s;
+}
+.site-popup-close:hover, .site-popup-close:focus-visible { background: rgba(255, 255, 255, .3); outline: 2px solid #fff; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .site-popup, #site-popup-img { transition: none; }
+}
+
+/* ---- แท็บป๊อปอัปในหน้าแอดมิน ---- */
+.popup-admin { display: grid; grid-template-columns: minmax(240px, 360px) 1fr; gap: 28px; align-items: start; }
+.popup-preview {
+  position: relative; border-radius: 14px; overflow: hidden;
+  background: #1b1b24; min-height: 320px;
+  display: flex; align-items: center; justify-content: center;
+  transition: box-shadow .15s;
+}
+.popup-preview:not(.has-image) { background: transparent; }
+.popup-preview.drag { box-shadow: 0 0 0 3px #5F56C9; }
+.popup-preview.busy::after {
+  content: 'กำลังอัปโหลด…'; position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .8); color: #3C3489; font-weight: 600;
+}
+.popup-preview #pp-img { display: block; max-width: 100%; max-height: 480px; object-fit: contain; }
+.popup-preview .img-drop { width: 100%; min-height: 320px; }
+.popup-settings h3 { font-size: 18px; margin-bottom: 6px; }
+.popup-toggle { display: flex; align-items: center; gap: 12px; margin: 16px 0; cursor: pointer; font-size: 14px; }
+.popup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.img-drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 18px 14px; text-align: center;
+  border: 2px dashed #CFCBF2; border-radius: 14px; background: #FAFAFF;
+  color: #555; font-size: 13px; cursor: pointer; transition: border-color .15s, background .15s;
+}
+.img-drop[hidden] { display: none; }
+.img-drop b { font-size: 15px; color: #3C3489; }
+.img-drop u { color: #5F56C9; text-underline-offset: 2px; }
+.img-drop-icon { font-size: 30px; line-height: 1; margin-bottom: 4px; }
+.img-drop:hover, .img-drop:focus-visible { border-color: #8F87E0; background: #F4F3FD; outline: none; }
+@media (max-width: 760px) {
+  .popup-admin { grid-template-columns: 1fr; }
+}

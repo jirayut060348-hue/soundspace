@@ -315,6 +315,7 @@
         <button role="tab" id="tab-bookings" data-tab="bookings" aria-controls="panel-bookings">การจอง <span class="tab-count" id="tab-count-pending" hidden></span></button>
         <button role="tab" id="tab-rooms"    data-tab="rooms"    aria-controls="panel-rooms">ห้องซ้อม</button>
         <button role="tab" id="tab-users"    data-tab="users"    aria-controls="panel-users">สมาชิก</button>
+        <button role="tab" id="tab-popup"    data-tab="popup"    aria-controls="panel-popup">ป๊อปอัป</button>
         <button role="tab" id="tab-report"   data-tab="report"   aria-controls="panel-report">รายงาน</button>
       </div>
 
@@ -370,6 +371,39 @@
         </div>
         <p class="result-count" id="user-count" aria-live="polite"></p>
         <div id="admin-users"><p class="loading">กำลังโหลด…</p></div>
+      </section>
+
+      <!-- ป๊อปอัปรูปภาพหน้าแรก -->
+      <section class="admin-panel" id="panel-popup" role="tabpanel" aria-labelledby="tab-popup" hidden>
+        <div class="popup-admin">
+          <div class="popup-preview-col">
+            <div class="popup-preview" id="pp-preview">
+              <div class="img-drop" id="pp-drop" tabindex="0" role="button" aria-describedby="pp-hint"
+                   onclick="byId('pp-file').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();byId('pp-file').click()}">
+                <span class="img-drop-icon" aria-hidden="true">🖼️</span>
+                <b>ลากรูปมาวางที่นี่</b>
+                <span>หรือ <u>คลิกเพื่อเลือกรูป</u> · กด Ctrl+V วางรูปที่คัดลอกไว้ก็ได้</span>
+              </div>
+              <img id="pp-img" alt="รูปป๊อปอัปปัจจุบัน" hidden />
+            </div>
+            <input type="file" id="pp-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onchange="popupUpload(this.files[0]); this.value = ''" />
+            <p class="form-hint" id="pp-hint">แนะนำรูปแนวตั้ง เช่น 1080×1350 px · JPG, PNG, WEBP, GIF · รูปใหญ่จะย่อให้อัตโนมัติ</p>
+          </div>
+          <div class="popup-settings">
+            <h3>ป๊อปอัปหน้าแรก</h3>
+            <p class="panel-hint">รูปจะเด้งเต็มจอบนพื้นหลังมืดเมื่อลูกค้าเปิดหน้าแรก แตะตรงไหนก็ได้เพื่อปิด · แสดงครั้งเดียวต่อการเปิดเว็บ (เปลี่ยนรูปใหม่ = ลูกค้าเห็นอีกครั้ง)</p>
+            <label class="popup-toggle">
+              <span class="switch"><input type="checkbox" id="pp-enabled" onchange="popupToggle(this)" /><span class="slider" aria-hidden="true"></span></span>
+              <span><b id="pp-status">ปิดอยู่</b><br><span class="cell-sub" id="pp-status-sub">ลูกค้าจะไม่เห็นป๊อปอัป</span></span>
+            </label>
+            <div class="popup-actions">
+              <button type="button" class="btn-secondary" id="pp-change" onclick="byId('pp-file').click()" hidden>เปลี่ยนรูป</button>
+              <button type="button" class="btn-secondary" id="pp-preview-btn" onclick="previewSitePopup()" hidden>👁 ดูตัวอย่าง</button>
+              <button type="button" class="btn-ghost danger-text" id="pp-remove" onclick="popupRemove()" hidden>เอารูปออก</button>
+            </div>
+            <p class="cell-sub" id="pp-updated"></p>
+          </div>
+        </div>
       </section>
 
       <!-- รายงาน -->
@@ -433,6 +467,12 @@
         <button class="btn-primary" onclick="closeSlipModal()">ปิด</button>
       </div>
     </div>
+  </div>
+
+  <!-- ป๊อปอัปรูปภาพหน้าแรก: รูปเต็ม ๆ บนพื้นหลังมืด แตะตรงไหนก็ได้เพื่อปิด -->
+  <div class="site-popup" id="site-popup" hidden role="dialog" aria-modal="true" aria-label="ประกาศจากร้าน" tabindex="-1" onclick="closeSitePopup()">
+    <button type="button" class="site-popup-close" onclick="closeSitePopup()" aria-label="ปิดประกาศ">✕</button>
+    <img id="site-popup-img" alt="ประกาศจากร้าน" />
   </div>
 
   <!-- Modal: ชำระเงิน / แนบสลิป (หลังจองสำเร็จ หรือกดจากหน้าการจองของฉัน) -->

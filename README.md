@@ -190,6 +190,8 @@ npm start
 | PATCH | /api/admin/rooms/:id | แก้ไขสถานะห้อง | 👑 Admin |
 | GET  | /api/admin/users | รายชื่อผู้ใช้ทั้งหมด | 👑 Admin |
 | PATCH | /api/admin/users/:id/password | รีเซ็ตรหัสผ่านผู้ใช้ | 👑 Admin |
+| GET  | /api/popup | ป๊อปอัปรูปภาพหน้าแรก (ปิดอยู่ = `{ enabled: false }`) | ❌ |
+| GET / PUT | /api/admin/popup | ดู / ตั้งค่าป๊อปอัป (multipart: image, enabled, remove_image) | 👑 Admin |
 
 ---
 

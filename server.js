@@ -9,12 +9,13 @@ const roomRoutes    = require('./routes/rooms');
 const bookingRoutes = require('./routes/bookings');
 const adminRoutes   = require('./routes/admin');
 const notifyRoutes  = require('./routes/notifications');
+const popupRoutes   = require('./routes/popup');
 const { expireStaleBookings } = require('./config/expireBookings');
 const { migrate } = require('./config/migrate');
-const { filesRouter, SLIP_DIR, ANNOUNCE_DIR } = require('./config/fileStore');
+const { filesRouter, SLIP_DIR, ANNOUNCE_DIR, POPUP_DIR } = require('./config/fileStore');
 
 // โฟลเดอร์สำเนาไฟล์อัปโหลดไม่ได้อยู่ใน git — สร้างให้เองเมื่อรันบนเครื่อง/เซิร์ฟเวอร์ใหม่
-for (const dir of [SLIP_DIR, ANNOUNCE_DIR]) fs.mkdirSync(dir, { recursive: true });
+for (const dir of [SLIP_DIR, ANNOUNCE_DIR, POPUP_DIR]) fs.mkdirSync(dir, { recursive: true });
 const db = require('./config/db');
 
 // ไม่มี JWT_SECRET = ไม่มีใคร login ได้ — หยุดพร้อมบอกสาเหตุ ดีกว่าเปิดเว็บที่พังแบบเงียบ ๆ
@@ -73,6 +74,7 @@ app.use('/api/rooms',    roomRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/admin',    adminRoutes);
 app.use('/api/notifications', notifyRoutes);
+app.use('/api/popup',    popupRoutes);
 
 // API ที่ไม่มีอยู่ (เช่น /api/announcements ของระบบประกาศที่เอาออกแล้ว) → 404 แทนการส่งหน้าเว็บกลับไป
 app.use('/api', (req, res) => res.status(404).json({ message: 'ไม่พบ API นี้' }));

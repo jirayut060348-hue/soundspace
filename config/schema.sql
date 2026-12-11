@@ -94,6 +94,14 @@ CREATE TABLE IF NOT EXISTS notifications (
   INDEX idx_user_created (user_id, created_at)
 );
 
+-- ป๊อปอัปรูปภาพหน้าแรก (มีแถวเดียว id = 1) — แอดมินอัปโหลดรูป/เปิด-ปิดได้
+CREATE TABLE IF NOT EXISTS site_popup (
+  id          INT PRIMARY KEY,
+  image_url   VARCHAR(255) NULL,       -- /uploads/popup/popup-xxxx.jpg
+  enabled     TINYINT(1) NOT NULL DEFAULT 0,
+  updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
 -- ลิงก์ตั้งรหัสผ่านใหม่ (ลืมรหัสผ่าน) — เก็บแค่ hash ของ token ใช้ได้ครั้งเดียว หมดอายุใน 30 นาที
 CREATE TABLE IF NOT EXISTS password_resets (
   id          INT AUTO_INCREMENT PRIMARY KEY,

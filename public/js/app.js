@@ -91,6 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
   updateNavbar();
   loadConfig();
   loadRooms();
+  loadSitePopup();
   refreshSession();
   startNotifications();
 
@@ -205,6 +206,7 @@ async function route() {
   if (changed) window.scrollTo(0, 0);
 
   if (name === 'home' && changed && roomsList.length) loadAvailability({ quiet: true });
+  if (name === 'home') maybeShowSitePopup(); else closeSitePopup({ silent: true });
   if (name === 'history') loadHistory();
   if (name === 'admin') loadAdmin();
   if (name === 'login') {
@@ -410,6 +412,60 @@ function timeAgo(dt) {
   if (mins < 60 * 48) return 'เมื่อวาน';
   if (mins < 60 * 24 * 7) return `${Math.floor(mins / 1440)} วันที่แล้ว`;
   return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+}
+
+// ==================== ป๊อปอัปรูปภาพหน้าแรก ====================
+// รูปเต็ม ๆ บนพื้นหลังมืด แตะตรงไหนก็ได้เพื่อปิด · แสดงครั้งเดียวต่อการเปิดเว็บ (sessionStorage)
+// แอดมินเปลี่ยนรูป/เปิดใหม่ → version เปลี่ยน → ลูกค้าเห็นอีกครั้ง
+const SITEPOP = { data: null, returnFocus: null, preview: false };
+const popupSeenKey = v => 'popupSeen:' + v;
+
+async function loadSitePopup() {
+  try {
+    const res = await fetch(API + '/api/popup');
+    SITEPOP.data = res.ok ? await res.json() : null;
+  } catch { SITEPOP.data = null; }
+  maybeShowSitePopup();
+}
+
+function sitePopupBlocked() {
+  return !byId('pay-modal').hidden || !byId('paid-modal').hidden || !byId('drawer').hidden ||
+    byId('confirm-dialog').style.display === 'flex' || byId('slip-modal').style.display === 'flex';
+}
+
+function maybeShowSitePopup() {
+  const p = SITEPOP.data;
+  if (!p?.enabled || !p.image_url || currentPage !== 'home' || !byId('site-popup').hidden || sitePopupBlocked()) return;
+  if (sessionStorage.getItem(popupSeenKey(p.version))) return;
+  showSitePopup(p.image_url);
+}
+
+function showSitePopup(url, { preview = false } = {}) {
+  const pop = byId('site-popup');
+  const img = byId('site-popup-img');
+  SITEPOP.preview = preview;
+  // รอรูปโหลดเสร็จก่อนค่อยเด้ง — ไม่ให้เห็นกล่องว่าง ๆ · รูปเสีย = ไม่แสดง
+  img.onload = () => {
+    if (!preview && currentPage !== 'home') return;
+    SITEPOP.returnFocus = document.activeElement;
+    pop.hidden = false;
+    document.body.classList.add('no-scroll');
+    requestAnimationFrame(() => pop.classList.add('open'));
+    pop.focus({ preventScroll: true });
+  };
+  img.onerror = () => { img.onload = null; };
+  img.src = url;
+}
+
+function closeSitePopup({ silent = false } = {}) {
+  const pop = byId('site-popup');
+  if (pop.hidden) return;
+  pop.classList.remove('open');
+  pop.hidden = true;
+  document.body.classList.remove('no-scroll');
+  if (!SITEPOP.preview && SITEPOP.data?.version) sessionStorage.setItem(popupSeenKey(SITEPOP.data.version), '1');
+  SITEPOP.preview = false;
+  if (!silent) SITEPOP.returnFocus?.focus?.({ preventScroll: true });
 }
 
 // ==================== AUTH ====================
@@ -1372,7 +1428,7 @@ const ADMIN = {
   bookingLimit: 25,
   userFilter: { role: 'all', q: '' }
 };
-const ADMIN_TABS = ['overview', 'bookings', 'rooms', 'users', 'report'];
+const ADMIN_TABS = ['overview', 'bookings', 'rooms', 'users', 'popup', 'report'];
 const BOOKING_STATUS_TABS = [['all', 'ทั้งหมด'], ['pending', 'รอยืนยัน'], ['confirmed', 'ยืนยันแล้ว'], ['cancelled', 'ยกเลิก']];
 const USER_ROLE_TABS = [['all', 'ทั้งหมด'], ['user', 'สมาชิก'], ['admin', 'แอดมิน']];
 const CANCEL_PRESETS = ['สลิปไม่ชัด อ่านยอดเงินไม่ได้', 'ยอดเงินไม่ตรงกับราคา', 'ไม่พบยอดโอนเข้าบัญชี', 'ลูกค้าแจ้งขอยกเลิก', 'ห้องไม่พร้อมให้บริการ'];
@@ -1596,11 +1652,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!byId('drawer').hidden) return closeDrawer();
       if (!byId('pay-modal').hidden) return closePayModal();
       if (!byId('paid-modal').hidden) return goToHistory();
+      if (!byId('site-popup').hidden) return closeSitePopup();
     }
     if (e.key === 'Tab') {
       const box = confirmFinish ? byId('confirm-dialog')
         : byId('slip-modal').style.display === 'flex' ? byId('slip-modal')
         : !byId('drawer').hidden ? byId('drawer')
+        : !byId('site-popup').hidden ? byId('site-popup')
         : !byId('pay-modal').hidden ? byId('pay-modal')
         : !byId('paid-modal').hidden ? byId('paid-modal') : null;
       if (!box) return;
@@ -1629,6 +1687,7 @@ function setAdminTab(tab, { focus = false } = {}) {
   }
   if (focus) byId('tab-' + tab).focus();
   if (tab === 'report') loadMonthlyReport();
+  if (tab === 'popup') loadPopupAdmin();
 }
 
 // ---------- โหลดข้อมูลทั้งหมดของหน้าแอดมิน ----------
@@ -2198,6 +2257,129 @@ async function copyText(text, btn) {
     toast('คัดลอกอัตโนมัติไม่ได้ กรุณาเลือกข้อความแล้วคัดลอกเอง', 'info');
   }
 }
+
+// ---------- ป๊อปอัป (แอดมิน) ----------
+let popupAdmin = null;
+
+async function loadPopupAdmin() {
+  try {
+    popupAdmin = await adminApi('GET', '/api/admin/popup');
+  } catch (e) {
+    return toast(e.message, 'error');
+  }
+  renderPopupAdmin();
+}
+
+function renderPopupAdmin() {
+  const p = popupAdmin || {};
+  const has = !!p.image_url;
+  byId('pp-img').hidden = !has;
+  if (has && byId('pp-img').getAttribute('src') !== p.image_url) byId('pp-img').src = p.image_url;
+  byId('pp-drop').hidden = has;
+  byId('pp-preview').classList.toggle('has-image', has);
+  for (const id of ['pp-change', 'pp-preview-btn', 'pp-remove']) byId(id).hidden = !has;
+  const on = has && p.enabled;
+  byId('pp-enabled').checked = on;
+  byId('pp-enabled').disabled = !has;
+  byId('pp-status').textContent = on ? 'เปิดแสดงอยู่' : 'ปิดอยู่';
+  byId('pp-status-sub').textContent = !has ? 'อัปโหลดรูปก่อน แล้วค่อยเปิดแสดง' : on ? 'ลูกค้าจะเห็นเมื่อเปิดหน้าแรก (ครั้งเดียวต่อการเปิดเว็บ)' : 'ลูกค้าจะไม่เห็นป๊อปอัป';
+  byId('pp-updated').textContent = has && p.version ? 'แก้ไขล่าสุด ' + timeAgo(p.version) : '';
+}
+
+async function savePopup(form, okMsg) {
+  const data = await adminApi('PUT', '/api/admin/popup', form);
+  popupAdmin = data;
+  renderPopupAdmin();
+  toast(okMsg || data.message);
+  // ให้หน้าแรกของแอดมินเองใช้ข้อมูลล่าสุดด้วย (แต่ไม่เด้งใส่แอดมินทันที)
+  SITEPOP.data = data.enabled ? data : { enabled: false };
+  if (data.version) sessionStorage.setItem(popupSeenKey(data.version), '1');
+}
+
+// รูปใหญ่ → ย่อด้านยาวเหลือ 2000px ก่อนอัปโหลด (GIF ไม่ย่อ จะได้ยังขยับได้)
+async function shrinkPopupImage(file) {
+  if (file.type === 'image/gif' || file.size < 2 * 1024 * 1024) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close?.();
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+    return blob && blob.size < file.size ? new File([blob], 'popup.jpg', { type: 'image/jpeg' }) : file;
+  } catch { return file; }
+}
+
+async function popupUpload(file) {
+  if (!file) return;
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return toast('ใช้ได้เฉพาะรูป JPG, PNG, WEBP หรือ GIF', 'error');
+  const small = await shrinkPopupImage(file);
+  if (small.size > 8 * 1024 * 1024) return toast('รูปใหญ่เกิน 8MB', 'error');
+  const form = new FormData();
+  form.append('image', small, small.name);
+  // อัปโหลดรูปแรก → เปิดแสดงให้เลย (ปิดได้จากสวิตช์)
+  if (!popupAdmin?.image_url) form.append('enabled', '1');
+  byId('pp-preview').classList.add('busy');
+  try {
+    await savePopup(form, popupAdmin?.image_url ? 'เปลี่ยนรูปป๊อปอัปแล้ว' : 'อัปโหลดแล้ว ป๊อปอัปเปิดแสดงให้ลูกค้าแล้ว');
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    byId('pp-preview').classList.remove('busy');
+  }
+}
+
+async function popupToggle(input) {
+  const form = new FormData();
+  form.append('enabled', input.checked ? '1' : '0');
+  input.disabled = true;
+  try {
+    await savePopup(form, input.checked ? 'เปิดแสดงป๊อปอัปแล้ว' : 'ปิดป๊อปอัปแล้ว');
+  } catch (e) {
+    input.checked = !input.checked;
+    toast(e.message, 'error');
+  } finally {
+    input.disabled = !popupAdmin?.image_url;
+  }
+}
+
+async function popupRemove() {
+  const c = await askConfirm({ title: 'เอารูปป๊อปอัปออก?', message: 'รูปจะถูกลบ และป๊อปอัปจะปิดแสดง', confirmText: 'เอารูปออก', danger: true });
+  if (!c.ok) return;
+  const form = new FormData();
+  form.append('remove_image', '1');
+  form.append('enabled', '0');
+  try { await savePopup(form, 'เอารูปป๊อปอัปออกแล้ว'); } catch (e) { toast(e.message, 'error'); }
+}
+
+function previewSitePopup() {
+  if (popupAdmin?.image_url) showSitePopup(popupAdmin.image_url, { preview: true });
+}
+
+// ลากรูปมาวาง / Ctrl+V — เฉพาะตอนเปิดแท็บป๊อปอัปของหน้าแอดมิน
+const popupTabOpen = () => currentPage === 'admin' && ADMIN.tab === 'popup' && byId('drawer').hidden;
+document.addEventListener('dragover', e => {
+  if (!popupTabOpen() || !e.dataTransfer?.types?.includes('Files')) return;
+  e.preventDefault();
+  byId('pp-preview').classList.add('drag');
+});
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) byId('pp-preview')?.classList.remove('drag'); });
+document.addEventListener('drop', e => {
+  if (!popupTabOpen() || !e.dataTransfer?.files?.length) return;
+  e.preventDefault();
+  byId('pp-preview').classList.remove('drag');
+  popupUpload(e.dataTransfer.files[0]);
+});
+document.addEventListener('paste', e => {
+  if (!popupTabOpen()) return;
+  const file = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'));
+  if (!file) return;
+  e.preventDefault();
+  popupUpload(file);
+});
 
 // ==================== MONTHLY REPORT ====================
 const WEEKDAY_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
