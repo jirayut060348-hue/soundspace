@@ -38,6 +38,8 @@ async function ensureSchema() {
 
 // ตั้งรหัสผ่านแอดมินจาก ADMIN_PASSWORD (ตั้งใน Environment ของโฮสต์)
 // ทำเฉพาะตอนที่แอดมินยังใช้ hash ตัวอย่าง — เปลี่ยนรหัสผ่านทีหลังแล้วจะไม่ถูกเขียนทับ
+// ลืมรหัสแอดมิน: ตั้ง ADMIN_PASSWORD_RESET=true แล้วรีสตาร์ต ระบบจะเขียนทับด้วย ADMIN_PASSWORD
+// (login ได้แล้วให้ลบ ADMIN_PASSWORD_RESET ออก ไม่งั้นทุกครั้งที่รีสตาร์ตจะถูกตั้งกลับ)
 async function ensureAdminPassword() {
   const password = process.env.ADMIN_PASSWORD;
   if (!password) return;
@@ -45,9 +47,15 @@ async function ensureAdminPassword() {
     console.warn('ADMIN_PASSWORD สั้นเกินไป (ต้อง 8 ตัวขึ้นไป) — ข้ามการตั้งรหัสแอดมิน');
     return;
   }
+  const hash = await bcrypt.hash(password, 10);
+  if (process.env.ADMIN_PASSWORD_RESET === 'true') {
+    const [result] = await db.query("UPDATE users SET password = ? WHERE role = 'admin'", [hash]);
+    console.warn(`Migration: รีเซ็ตรหัสผ่านแอดมิน ${result.affectedRows} บัญชีจาก ADMIN_PASSWORD — ลบ ADMIN_PASSWORD_RESET ออกเมื่อ login ได้แล้ว`);
+    return;
+  }
   const [result] = await db.query(
     "UPDATE users SET password = ? WHERE role = 'admin' AND password = ?",
-    [await bcrypt.hash(password, 10), PLACEHOLDER_HASH]
+    [hash, PLACEHOLDER_HASH]
   );
   if (result.affectedRows) console.log('Migration: ตั้งรหัสผ่านแอดมินจาก ADMIN_PASSWORD แล้ว');
 }
