@@ -16,11 +16,11 @@ services:
         generateValue: true     # Render สุ่มให้เอง
       - key: DB_SSL
         value: "true"
-      # ฐานข้อมูล Aiven (ไม่ใช่ความลับ — รหัสผ่านกรอกเองใน Render ด้านล่าง)
+      # ฐานข้อมูล Aiven: คัดลอก Host / Port / Password จากหน้า Overview ของ MySQL ใน Aiven มากรอกใน Render
       - key: DB_HOST
-        value: mysql-2e15139e-jirayut060348-b2e2.c.aivencloud.com
+        sync: false
       - key: DB_PORT
-        value: "18861"
+        sync: false
       - key: DB_USER
         value: avnadmin
       - key: DB_NAME

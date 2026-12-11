@@ -163,7 +163,7 @@ npm start
 1. **ฐานข้อมูล** — สมัคร aiven.io → Create service → MySQL → แพ็กเกจ Free → จดค่า Host, Port, User, Password, Database (ปกติชื่อ `defaultdb`)
 2. **อัปโค้ดขึ้น GitHub** — ใช้ GitHub Desktop สร้าง repository จากโฟลเดอร์นี้ (`.env` และ `node_modules` จะไม่ถูกอัปเพราะอยู่ใน `.gitignore`)
 3. **เว็บ** — สมัคร render.com → New → Blueprint → เลือก repository นี้ (Render อ่าน `render.yaml` ให้เอง) → กรอก
-   `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` จาก Aiven และ `ADMIN_PASSWORD` (รหัสแอดมิน 8 ตัวขึ้นไป)
+   `DB_HOST`, `DB_PORT`, `DB_PASSWORD` จาก Aiven และ `ADMIN_PASSWORD` (รหัสแอดมิน 8 ตัวขึ้นไป) — `DB_USER` (avnadmin) และ `DB_NAME` (defaultdb) ตั้งไว้ให้แล้ว
 4. รอ deploy เสร็จ จะได้ลิงก์ `https://soundspace-xxxx.onrender.com` ส่งให้คนอื่นใช้ได้เลย
 
 ตอนเปิดครั้งแรก เซิร์ฟเวอร์สร้างตาราง ห้องตัวอย่าง และตั้งรหัสผ่านแอดมินจาก `ADMIN_PASSWORD` ให้เอง ไม่ต้องรันคำสั่งเพิ่ม
