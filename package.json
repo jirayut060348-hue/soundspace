@@ -13,7 +13,8 @@
     "files:sync": "node scripts/sync-uploads.js",
     "admin:password": "node scripts/set-admin.js",
     "telegram:test": "node scripts/telegram-test.js",
-    "mail:test": "node scripts/mail-test.js"
+    "mail:test": "node scripts/mail-test.js",
+    "mail:setup": "node scripts/mail-setup.js"
   },
   "engines": {
     "node": ">=18"
