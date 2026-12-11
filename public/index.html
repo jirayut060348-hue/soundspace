@@ -317,6 +317,7 @@
         <button role="tab" id="tab-rooms"    data-tab="rooms"    aria-controls="panel-rooms">ห้องซ้อม</button>
         <button role="tab" id="tab-users"    data-tab="users"    aria-controls="panel-users">สมาชิก</button>
         <button role="tab" id="tab-popup"    data-tab="popup"    aria-controls="panel-popup">ป๊อปอัป</button>
+        <button role="tab" id="tab-payimg"   data-tab="payimg"   aria-controls="panel-payimg">รูปหน้าโอนเงิน</button>
         <button role="tab" id="tab-report"   data-tab="report"   aria-controls="panel-report">รายงาน</button>
       </div>
 
@@ -407,6 +408,26 @@
         </div>
       </section>
 
+      <!-- รูปในหน้า "โอนเงินแล้วแนบสลิป" -->
+      <section class="admin-panel" id="panel-payimg" role="tabpanel" aria-labelledby="tab-payimg" hidden>
+        <div class="payimg-head">
+          <div>
+            <h3>รูปในหน้าโอนเงิน</h3>
+            <p class="panel-hint">รูปจะแสดงในหน้าต่าง "โอนเงินแล้วแนบสลิป" ของลูกค้า เช่น QR พร้อมเพย์ หรือรูปบัญชีธนาคาร · ลูกค้าแตะรูปเพื่อดูขนาดเต็ม/บันทึกไปสแกนได้ · สูงสุด 6 รูป</p>
+          </div>
+        </div>
+        <div class="payimg-add" id="pi-add">
+          <label class="form-field">
+            <span class="form-label">คำอธิบายใต้รูป (ไม่บังคับ)</span>
+            <input type="text" id="pi-caption" class="field" maxlength="100" placeholder="เช่น สแกนจ่ายด้วยพร้อมเพย์" />
+          </label>
+          <button type="button" class="btn-primary" id="pi-add-btn" onclick="byId('pi-file').click()">＋ เพิ่มรูป</button>
+          <input type="file" id="pi-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onchange="payImageUpload(this.files[0]); this.value = ''" />
+        </div>
+        <p class="result-count" id="pi-count" aria-live="polite"></p>
+        <div class="payimg-grid" id="pi-grid"><p class="loading">กำลังโหลด…</p></div>
+      </section>
+
       <!-- รายงาน -->
       <section class="admin-panel report" id="panel-report" role="tabpanel" aria-labelledby="tab-report" hidden>
         <div class="report-head">
@@ -491,6 +512,7 @@
       </dl>
       <div class="pay-deadline" id="pay-deadline" role="timer"></div>
       <div class="pay-info" id="pay-info" hidden></div>
+      <div class="pay-images" id="pay-images" hidden></div>
 
       <input type="file" id="slip-file" class="sr-only" accept="image/jpeg,image/png,image/webp" />
       <label class="dropzone" id="slip-drop" for="slip-file">

@@ -15,7 +15,8 @@ const UPLOAD_DIR  = path.join(__dirname, '..', 'uploads');
 const SLIP_DIR    = path.join(UPLOAD_DIR, 'slips');
 const ANNOUNCE_DIR = path.join(UPLOAD_DIR, 'announcements');
 const POPUP_DIR   = path.join(UPLOAD_DIR, 'popup');
-const URL_RE = /^\/uploads\/((announcements|popup)\/)?[\w.-]+$/;
+const PAYMENT_DIR = path.join(UPLOAD_DIR, 'payment');
+const URL_RE = /^\/uploads\/((announcements|popup|payment)\/)?[\w.-]+$/;
 
 // เดือน (YYYY-MM เวลาไทย) จากเวลาในชื่อไฟล์ slip-<มิลลิวินาที>-xxx.jpg
 function slipMonth(name) {
@@ -29,6 +30,7 @@ function diskPath(url, label) {
   const name = path.basename(url);
   if (url.startsWith('/uploads/announcements/')) return path.join(ANNOUNCE_DIR, name);
   if (url.startsWith('/uploads/popup/')) return path.join(POPUP_DIR, name);
+  if (url.startsWith('/uploads/payment/')) return path.join(PAYMENT_DIR, name);
   const safeLabel = String(label || '').replace(/[^\w-]/g, '');
   return path.join(SLIP_DIR, slipMonth(name), safeLabel ? `${safeLabel}_${name}` : name);
 }
@@ -38,6 +40,7 @@ function findDiskCopies(url) {
   const name = path.basename(url);
   if (url.startsWith('/uploads/announcements/')) return [path.join(ANNOUNCE_DIR, name)];
   if (url.startsWith('/uploads/popup/')) return [path.join(POPUP_DIR, name)];
+  if (url.startsWith('/uploads/payment/')) return [path.join(PAYMENT_DIR, name)];
   const dir = path.join(SLIP_DIR, slipMonth(name));
   try {
     return fs.readdirSync(dir).filter(f => f === name || f.endsWith('_' + name)).map(f => path.join(dir, f));
@@ -95,4 +98,4 @@ router.get(URL_RE, async (req, res, next) => {
   }
 });
 
-module.exports = { saveFile, deleteFile, diskPath, filesRouter: router, UPLOAD_DIR, SLIP_DIR, ANNOUNCE_DIR, POPUP_DIR };
+module.exports = { saveFile, deleteFile, diskPath, filesRouter: router, UPLOAD_DIR, SLIP_DIR, ANNOUNCE_DIR, POPUP_DIR, PAYMENT_DIR };

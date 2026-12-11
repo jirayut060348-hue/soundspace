@@ -91,6 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
   updateNavbar();
   loadConfig();
   loadRooms();
+  loadPayImages();
   loadSitePopup();
   refreshSession();
   startNotifications();
@@ -1125,6 +1126,8 @@ function openPayModal({ id, code, price, createdAt, when = '', fresh = false, ha
   byId('pay-when').textContent = when;
   byId('pay-when-row').hidden = !when;
   renderPayInfo();
+  renderPayImages();
+  loadPayImages().then(renderPayImages);   // เผื่อแอดมินเพิ่งเปลี่ยนรูป
   resetSlipPicker();
   clearInterval(PAY.timer);
   tickDeadline();
@@ -1165,6 +1168,28 @@ function renderPayInfo() {
   const box = byId('pay-info');
   box.hidden = !rows.length;
   box.innerHTML = rows.length ? `<b class="pay-info-title">โอนเงินเข้าบัญชีร้าน</b><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '';
+}
+
+// รูปที่แอดมินใส่ไว้ (เช่น QR พร้อมเพย์) — แตะเพื่อเปิดรูปเต็มในแท็บใหม่ บันทึกไปสแกนได้
+let payImages = [];
+async function loadPayImages() {
+  try {
+    const res = await fetch(API + '/api/pay-images', { cache: 'no-store' });
+    if (res.ok) payImages = await res.json();
+  } catch { /* ใช้ชุดเดิม */ }
+}
+
+function renderPayImages() {
+  const box = byId('pay-images');
+  box.hidden = !payImages.length;
+  box.classList.toggle('single', payImages.length === 1);
+  box.innerHTML = payImages.map(p => `
+    <figure class="pay-image">
+      <a href="${esc(p.image_url)}" target="_blank" rel="noopener" aria-label="เปิดรูป${p.caption ? ' ' + esc(p.caption) : ''}ขนาดเต็ม">
+        <img src="${esc(p.image_url)}" alt="${esc(p.caption || 'รูปสำหรับชำระเงิน')}" loading="lazy" />
+      </a>
+      ${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}
+    </figure>`).join('');
 }
 
 function setupSlipPicker() {
@@ -1505,7 +1530,7 @@ const ADMIN = {
   userFilter: { role: 'all', q: '' },
   openAfterLoad: null   // id การจองที่จะเปิดรายละเอียดหลังโหลดเสร็จ (มาจากกดแจ้งเตือน)
 };
-const ADMIN_TABS = ['overview', 'bookings', 'rooms', 'users', 'popup', 'report'];
+const ADMIN_TABS = ['overview', 'bookings', 'rooms', 'users', 'popup', 'payimg', 'report'];
 const BOOKING_STATUS_TABS = [['all', 'ทั้งหมด'], ['pending', 'รอยืนยัน'], ['confirmed', 'ยืนยันแล้ว'], ['cancelled', 'ยกเลิก']];
 const USER_ROLE_TABS = [['all', 'ทั้งหมด'], ['user', 'สมาชิก'], ['admin', 'แอดมิน']];
 const CANCEL_PRESETS = ['สลิปไม่ชัด อ่านยอดเงินไม่ได้', 'ยอดเงินไม่ตรงกับราคา', 'ไม่พบยอดโอนเข้าบัญชี', 'ลูกค้าแจ้งขอยกเลิก', 'ห้องไม่พร้อมให้บริการ'];
@@ -1767,6 +1792,7 @@ function setAdminTab(tab, { focus = false } = {}) {
   if (focus) byId('tab-' + tab).focus();
   if (tab === 'report') loadMonthlyReport();
   if (tab === 'popup') loadPopupAdmin();
+  if (tab === 'payimg') loadPayImagesAdmin();
 }
 
 // ---------- โหลดข้อมูลทั้งหมดของหน้าแอดมิน ----------
@@ -2444,6 +2470,65 @@ async function popupRemove() {
 
 function previewSitePopup() {
   if (popupAdmin?.image_url) showSitePopup(popupAdmin.image_url, { preview: true });
+}
+
+// ---------- รูปหน้าโอนเงิน (แอดมิน) ----------
+const PAY_IMAGES_MAX = 6;
+
+async function loadPayImagesAdmin() {
+  await loadPayImages();
+  renderPayImagesAdmin();
+}
+
+function renderPayImagesAdmin() {
+  const n = payImages.length;
+  byId('pi-count').textContent = n ? `${n} / ${PAY_IMAGES_MAX} รูป` : '';
+  byId('pi-add-btn').disabled = n >= PAY_IMAGES_MAX;
+  byId('pi-add-btn').textContent = n >= PAY_IMAGES_MAX ? `ครบ ${PAY_IMAGES_MAX} รูปแล้ว` : '＋ เพิ่มรูป';
+  byId('pi-grid').innerHTML = n ? payImages.map(p => `
+    <figure class="payimg-card">
+      <a href="${esc(p.image_url)}" target="_blank" rel="noopener"><img src="${esc(p.image_url)}" alt="${esc(p.caption || 'รูปหน้าโอนเงิน')}" loading="lazy" /></a>
+      <figcaption>
+        <span class="${p.caption ? '' : 'cell-sub'}">${esc(p.caption || 'ไม่มีคำอธิบาย')}</span>
+        <button type="button" class="btn-ghost btn-sm danger-text" onclick="payImageRemove(${Number(p.id)})">ลบ</button>
+      </figcaption>
+    </figure>`).join('')
+    : emptyState('🖼️', 'ยังไม่มีรูปในหน้าโอนเงิน', 'กด "เพิ่มรูป" เพื่อใส่ QR พร้อมเพย์ หรือรูปบัญชีธนาคาร');
+}
+
+async function payImageUpload(file) {
+  if (!file) return;
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return toast('ใช้ได้เฉพาะรูป JPG, PNG, WEBP หรือ GIF', 'error');
+  const small = await shrinkPopupImage(file);
+  if (small.size > 8 * 1024 * 1024) return toast('รูปใหญ่เกิน 8MB', 'error');
+  const form = new FormData();
+  form.append('caption', byId('pi-caption').value.trim());
+  form.append('image', small, small.name);
+  const btn = byId('pi-add-btn');
+  btn.disabled = true;
+  btn.textContent = 'กำลังอัปโหลด…';
+  try {
+    const data = await adminApi('POST', '/api/admin/pay-images', form);
+    payImages = data.images;
+    byId('pi-caption').value = '';
+    toast(data.message);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+  renderPayImagesAdmin();
+}
+
+async function payImageRemove(id) {
+  const c = await askConfirm({ title: 'ลบรูปนี้?', message: 'ลูกค้าจะไม่เห็นรูปนี้ในหน้าโอนเงินอีก', confirmText: 'ลบรูป', danger: true });
+  if (!c.ok) return;
+  try {
+    const data = await adminApi('DELETE', `/api/admin/pay-images/${id}`);
+    payImages = data.images;
+    toast(data.message);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+  renderPayImagesAdmin();
 }
 
 // ลากรูปมาวาง / Ctrl+V — เฉพาะตอนเปิดแท็บป๊อปอัปของหน้าแอดมิน

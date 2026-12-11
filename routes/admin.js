@@ -5,8 +5,9 @@ const { authMiddleware, EMAIL_RE } = require('./auth');
 const { serverError }    = require('../config/errors');
 const { OPEN_HOUR, CLOSE_HOUR, ALL_SLOTS, todayInBangkok } = require('../config/booking-rules');
 const { sendMail, cancelEmail } = require('../config/mailer');
-const { uploadPopupImage, removePopupImage } = require('../config/popupUpload');
+const { uploadPopupImage, removePopupImage, uploadPayImage, removePayImage } = require('../config/popupUpload');
 const { getPopup } = require('./popup');
+const { listPayImages, PAY_IMAGES_MAX } = require('./payImages');
 const { markBookingHandled } = require('../config/adminNotify');
 const router  = express.Router();
 
@@ -447,6 +448,37 @@ router.put('/popup', authMiddleware, adminOnly, uploadPopupImage, async (req, re
   } catch (err) {
     removePopupImage(newUrl);
     serverError(res, err, 'admin/popup-save');
+  }
+});
+
+// ---- รูปในหน้า "โอนเงินแล้วแนบสลิป" ----
+// POST /api/admin/pay-images — multipart: image (บังคับ) · caption (ไม่บังคับ, ≤ 100 ตัว)
+router.post('/pay-images', authMiddleware, adminOnly, uploadPayImage, async (req, res) => {
+  const url = req.imageUrl;
+  const caption = typeof req.body.caption === 'string' ? req.body.caption.trim() : '';
+  try {
+    if (!url) return res.status(400).json({ message: 'กรุณาเลือกรูป' });
+    if (caption.length > 100) { await removePayImage(url); return res.status(400).json({ message: 'คำอธิบายยาวเกิน 100 ตัวอักษร' }); }
+    const [[{ n }]] = await db.query('SELECT COUNT(*) AS n FROM pay_images');
+    if (n >= PAY_IMAGES_MAX) { await removePayImage(url); return res.status(400).json({ message: `ใส่รูปได้สูงสุด ${PAY_IMAGES_MAX} รูป ลบรูปเดิมก่อน` }); }
+    await db.query('INSERT INTO pay_images (image_url, caption) VALUES (?, ?)', [url, caption || null]);
+    res.status(201).json({ message: 'เพิ่มรูปแล้ว ลูกค้าจะเห็นในหน้าโอนเงิน', images: await listPayImages() });
+  } catch (err) {
+    removePayImage(url);
+    serverError(res, err, 'admin/pay-images-add');
+  }
+});
+
+// DELETE /api/admin/pay-images/:id
+router.delete('/pay-images/:id', authMiddleware, adminOnly, async (req, res) => {
+  try {
+    const [[row]] = await db.query('SELECT image_url FROM pay_images WHERE id = ?', [req.params.id]);
+    if (!row) return res.status(404).json({ message: 'ไม่พบรูปนี้' });
+    await db.query('DELETE FROM pay_images WHERE id = ?', [req.params.id]);
+    await removePayImage(row.image_url);
+    res.json({ message: 'ลบรูปแล้ว', images: await listPayImages() });
+  } catch (err) {
+    serverError(res, err, 'admin/pay-images-delete');
   }
 });
 

@@ -897,6 +897,27 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .pay-info dl > div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
 .pay-info dt { color: #6b6b6b; }
 .pay-info dd { text-align: right; }
+
+/* รูปที่แอดมินใส่ไว้ในหน้าโอนเงิน (QR พร้อมเพย์ ฯลฯ) */
+.pay-images { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; align-items: start; }
+.pay-images.single { grid-template-columns: minmax(0, 260px); justify-content: center; }
+.pay-image { margin: 0; border: 1px solid #e4e2ee; border-radius: 12px; overflow: hidden; background: #fff; }
+.pay-image a { display: block; background: #fafafc; }
+.pay-image img { display: block; width: 100%; max-height: 300px; object-fit: contain; }
+.pay-image figcaption { font-size: 13px; color: #444; text-align: center; padding: 6px 8px; border-top: 1px solid #efeef5; }
+
+/* แอดมิน: จัดการรูปหน้าโอนเงิน */
+.payimg-head h3 { font-size: 17px; margin-bottom: 4px; }
+.payimg-add { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 12px 0 8px; }
+.payimg-add .form-field { flex: 1 1 260px; max-width: 420px; }
+.payimg-add .field { width: 100%; }
+.payimg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.payimg-grid .empty-state { grid-column: 1 / -1; }
+.payimg-card { margin: 0; background: #fff; border: 1px solid #e8e8e8; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+.payimg-card a { display: block; background: #f6f6f9; }
+.payimg-card img { display: block; width: 100%; height: 220px; object-fit: contain; }
+.payimg-card figcaption { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 12px; font-size: 13.5px; border-top: 1px solid #efeef5; }
+.payimg-card figcaption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dropzone {
   display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; cursor: pointer;
   border: 2px dashed #C9C5EE; border-radius: 14px; padding: 20px 14px; background: #FBFAFF;

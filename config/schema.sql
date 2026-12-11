@@ -102,6 +102,14 @@ CREATE TABLE IF NOT EXISTS site_popup (
   updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
+-- รูปในหน้า "โอนเงินแล้วแนบสลิป" (เช่น QR พร้อมเพย์, รูปบัญชีธนาคาร) — แอดมินเพิ่ม/ลบได้
+CREATE TABLE IF NOT EXISTS pay_images (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  image_url   VARCHAR(255) NOT NULL,   -- /uploads/payment/payment-xxxx.jpg
+  caption     VARCHAR(100) NULL,
+  created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 -- ลิงก์ตั้งรหัสผ่านใหม่ (ลืมรหัสผ่าน) — เก็บแค่ hash ของ token ใช้ได้ครั้งเดียว หมดอายุใน 30 นาที
 CREATE TABLE IF NOT EXISTS password_resets (
   id          INT AUTO_INCREMENT PRIMARY KEY,

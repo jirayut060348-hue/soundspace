@@ -23,30 +23,42 @@ function imageType(buffer) {
   return null;
 }
 
-// รับรูป (ช่อง image, ไม่บังคับ) → ตรวจ → บันทึกลงฐานข้อมูล → url ใน req.popupUrl
-function uploadPopupImage(req, res, next) {
-  upload.single('image')(req, res, async (err) => {
+// รับรูป (ช่อง image, ไม่บังคับ) → ตรวจ → บันทึกลงฐานข้อมูลที่ /uploads/<kind>/<kind>-xxxx.ext → url ใน req.imageUrl
+function imageUploader(kind) {
+  return (req, res, next) => upload.single('image')(req, res, async (err) => {
     if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE')
       return res.status(400).json({ message: `รูปต้องไม่เกิน ${POPUP_MAX_MB}MB` });
     if (err instanceof multer.MulterError) return res.status(400).json({ message: 'อัปโหลดได้ครั้งละ 1 รูป' });
-    if (err) return serverError(res, err, 'popup upload');
-    req.popupUrl = null;
+    if (err) return serverError(res, err, `${kind} upload`);
+    req.imageUrl = null;
     if (!req.file) return next();
     const type = imageType(req.file.buffer);
     if (!type) return res.status(400).json({ message: 'ไฟล์นี้ไม่ใช่รูปภาพ (รองรับ JPG, PNG, WEBP, GIF)' });
-    const url = `/uploads/popup/popup-${Date.now()}-${crypto.randomInt(1e9)}.${type.ext}`;
+    const url = `/uploads/${kind}/${kind}-${Date.now()}-${crypto.randomInt(1e9)}.${type.ext}`;
     try {
       await saveFile(url, type.mime, req.file.buffer);
     } catch (e) {
-      return serverError(res, e, 'popup save');
+      return serverError(res, e, `${kind} save`);
     }
-    req.popupUrl = url;
+    req.imageUrl = url;
     next();
   });
+}
+
+const popupUploader = imageUploader('popup');
+function uploadPopupImage(req, res, next) {
+  popupUploader(req, res, () => { req.popupUrl = req.imageUrl; next(); });
 }
 
 function removePopupImage(url) {
   if (POPUP_URL_RE.test(url || '')) deleteFile(url);
 }
 
-module.exports = { uploadPopupImage, removePopupImage, POPUP_URL_RE, POPUP_MAX_MB };
+// รูปในหน้า "โอนเงินแล้วแนบสลิป" (เช่น QR พร้อมเพย์) — /uploads/payment/payment-xxxx.jpg
+const PAY_IMAGE_URL_RE = /^\/uploads\/payment\/payment-[\w-]+\.(jpg|png|webp|gif)$/;
+const uploadPayImage = imageUploader('payment');
+function removePayImage(url) {
+  if (PAY_IMAGE_URL_RE.test(url || '')) return deleteFile(url);
+}
+
+module.exports = { uploadPopupImage, removePopupImage, POPUP_URL_RE, POPUP_MAX_MB, uploadPayImage, removePayImage, PAY_IMAGE_URL_RE };
