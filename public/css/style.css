@@ -685,6 +685,25 @@ button:disabled { opacity: 0.55; cursor: progress; }
   .data-table td.row-actions { padding-left: 0; border-top: 1px solid #f0f0f0; margin-top: 6px; padding-top: 10px; }
   .data-table td.row-actions::before { content: none; }
   .data-table .avatar { display: none; }
+  /* รายการจองบนมือถือ: การ์ดกระชับ — รหัส+สถานะ / ลูกค้า / ห้อง+เวลา / ยอด+สลิป แทนการเรียงทีละแถว */
+  .booking-table tr {
+    display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 12px 14px;
+    grid-template-areas: "code status" "who slip" "room slip" "price slip" "act act";
+  }
+  .booking-table td { padding: 1px 0; min-height: 0; text-align: left; }
+  .booking-table td::before { content: none; }
+  .booking-table .bk-code   { grid-area: code; font-size: 12.5px; color: #6b6b6b; align-self: center; }
+  .booking-table .bk-status { grid-area: status; text-align: right; }
+  .booking-table .bk-who    { grid-area: who; padding-top: 6px; }
+  .booking-table .bk-room   { grid-area: room; font-size: 13.5px; }
+  .booking-table .bk-price  { grid-area: price; text-align: left; font-weight: 700; color: #3C3489; padding-top: 4px; }
+  .booking-table .bk-slip   { grid-area: slip; align-self: center; }
+  .booking-table .bk-slip.empty, .booking-table .row-actions.empty { display: none; }
+  .booking-table .row-actions { grid-area: act; }
+  /* ลิงก์ตัวหนังสือเล็กบนมือถือ: เพิ่มพื้นที่กดให้นิ้วกดโดนง่าย (ไม่เปลี่ยนหน้าตา) */
+  .auth-switch a, .forgot-link a { display: inline-block; padding: 10px 4px; margin: -10px -4px; }
+  .pw-toggle { padding: 10px 10px; }
+  .logo { padding: 9px 0; }
   .clamp { max-width: 60vw; }
   .queue-item { grid-template-columns: 56px 1fr; }
   .queue-thumb { width: 56px; height: 56px; }

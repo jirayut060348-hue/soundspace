@@ -1932,7 +1932,7 @@ function renderBookings() {
     return;
   }
   el.innerHTML = `
-    <table class="admin-table data-table">
+    <table class="admin-table data-table booking-table">
       <thead><tr>
         <th>รหัส</th><th>ลูกค้า</th><th>ห้อง / เวลา</th><th class="num">ยอด</th><th>สถานะ</th><th>สลิป</th><th><span class="sr-only">จัดการ</span></th>
       </tr></thead>
@@ -1948,15 +1948,15 @@ function bookingRow(b) {
   return `
     <tr class="click-row" tabindex="0" onclick="openBookingDrawer(${id})"
         onkeydown="if(event.key==='Enter' && event.target===this) openBookingDrawer(${id})">
-      <td data-label="รหัส"><span class="mono">${esc(b.confirm_code)}</span></td>
-      <td data-label="ลูกค้า"><b>${esc(b.user_name)}</b><div class="cell-sub">${esc(b.phone || b.user_email || '')}</div></td>
-      <td data-label="ห้อง / เวลา">${esc(b.room_name)}<div class="cell-sub">${esc(fmtDate(b.booking_date))} · ${esc(fmtTime(b))} น.${st === 'pending' && b.booking_date < localDateStr() ? '<span class="past-tag">เลยวันแล้ว</span>' : ''}</div></td>
-      <td data-label="ยอด" class="num">${baht(b.total_price)}</td>
-      <td data-label="สถานะ">${statusBadge(st)}${st === 'pending' && !slip ? '<div class="cell-sub">ยังไม่ส่งสลิป</div>' : ''}</td>
-      <td data-label="สลิป">${slip
+      <td data-label="รหัส" class="bk-code"><span class="mono">${esc(b.confirm_code)}</span></td>
+      <td data-label="ลูกค้า" class="bk-who"><b>${esc(b.user_name)}</b><div class="cell-sub">${esc(b.phone || b.user_email || '')}</div></td>
+      <td data-label="ห้อง / เวลา" class="bk-room">${esc(b.room_name)}<div class="cell-sub">${esc(fmtDate(b.booking_date))} · ${esc(fmtTime(b))} น.${st === 'pending' && b.booking_date < localDateStr() ? '<span class="past-tag">เลยวันแล้ว</span>' : ''}</div></td>
+      <td data-label="ยอด" class="num bk-price">${baht(b.total_price)}</td>
+      <td data-label="สถานะ" class="bk-status">${statusBadge(st)}${st === 'pending' && !slip ? '<div class="cell-sub">ยังไม่ส่งสลิป</div>' : ''}</td>
+      <td data-label="สลิป" class="bk-slip${slip ? '' : ' empty'}">${slip
         ? `<img class="slip-thumb" src="${esc(slip)}" alt="ดูสลิป" loading="lazy" onclick="event.stopPropagation(); viewSlip('${esc(slip)}')" />`
         : '<span class="muted">—</span>'}</td>
-      <td class="row-actions" onclick="event.stopPropagation()">${bookingActions(b)}</td>
+      <td class="row-actions${bookingActions(b) ? '' : ' empty'}" onclick="event.stopPropagation()">${bookingActions(b)}</td>
     </tr>`;
 }
 
