@@ -22,7 +22,6 @@
     <a class="logo" href="#home" aria-label="DD MUSIC หน้าหลัก">🎵 DD MUSIC</a>
     <nav class="nav-links" id="nav-links" aria-label="เมนูหลัก">
       <a href="#home" data-nav="home"><span class="nav-ico" aria-hidden="true">🎵</span><span>จองห้อง</span></a>
-      <a href="#news" data-nav="news"><span class="nav-ico" aria-hidden="true">📢</span><span>ประชาสัมพันธ์</span></a>
       <a href="#history" data-nav="history" id="nav-history"><span class="nav-ico" aria-hidden="true">🗓️</span><span>การจองของฉัน</span><span class="nav-dot" id="nav-pending" hidden></span></a>
       <a href="#admin" data-nav="admin" id="nav-admin" hidden><span class="nav-ico" aria-hidden="true">🛠️</span><span>ผู้ดูแล</span></a>
     </nav>
@@ -133,21 +132,10 @@
     </div>
   </div>
 
-  <!-- ==================== NEWS (ประชาสัมพันธ์) ==================== -->
-  <div id="page-news" class="page">
-    <div class="news-hero">
-      <h1>ข่าวประชาสัมพันธ์ 📢</h1>
-      <p>ข่าวสาร ประกาศ และเอกสารจากทางร้าน อัปเดตล่าสุดอยู่ด้านบน</p>
-    </div>
-    <div class="container">
-      <div id="news-list"><p class="loading">กำลังโหลด…</p></div>
-    </div>
-  </div>
-
   <!-- ==================== ดูเอกสาร PDF ของประกาศ ==================== -->
   <div id="page-doc" class="page">
     <div class="container doc-page">
-      <a class="doc-back" href="#news">‹ กลับไปหน้าประชาสัมพันธ์</a>
+      <button type="button" class="doc-back" onclick="closePdf()">‹ กลับไปที่ประกาศ</button>
       <div class="doc-head">
         <div class="doc-title">
           <h2 id="doc-title"></h2>
@@ -423,6 +411,27 @@
         <a class="btn-secondary" id="slip-modal-open" target="_blank" rel="noopener">เปิดรูปเต็ม ↗</a>
         <button class="btn-primary" onclick="closeSlipModal()">ปิด</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Popup: ประกาศจากร้าน (เด้งบนหน้าหลักเมื่อมีประกาศที่ยังไม่เคยเห็น · แอดมินแก้ไขได้ในนี้) -->
+  <div class="modal-overlay" id="news-popup" hidden onclick="if(event.target===this) closeNewsPopup()">
+    <div class="modal news-modal" role="dialog" aria-modal="true" aria-labelledby="np-title">
+      <header class="news-modal-head">
+        <div>
+          <span class="np-kicker" id="np-kicker">📢 ประกาศจากร้าน</span>
+          <h3 id="np-title">ข่าวประชาสัมพันธ์</h3>
+        </div>
+        <button class="icon-btn" onclick="closeNewsPopup()" aria-label="ปิด">✕</button>
+      </header>
+      <div class="np-admin" id="np-admin" hidden>
+        <span>🛠️ โหมดผู้ดูแล — เพิ่ม แก้ไข ลบ หรือปักหมุดประกาศได้จากหน้านี้</span>
+        <button class="btn-primary btn-sm" onclick="newsPopupEdit(null)">+ เพิ่มประกาศ</button>
+      </div>
+      <div class="news-modal-body" id="np-list"></div>
+      <footer class="news-modal-foot">
+        <button class="btn-primary" id="np-ok" onclick="closeNewsPopup()">รับทราบ</button>
+      </footer>
     </div>
   </div>
 

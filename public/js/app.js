@@ -144,10 +144,10 @@ if ('serviceWorker' in navigator) {
 }
 
 // ==================== ROUTING (#hash → ปุ่มย้อนกลับของเบราว์เซอร์ใช้ได้ / แชร์ลิงก์ได้) ====================
-const PAGES = ['home', 'news', 'doc', 'login', 'register', 'change-password', 'history', 'admin'];
+const PAGES = ['home', 'doc', 'login', 'register', 'change-password', 'history', 'admin'];
 const AUTH_PAGES = ['login', 'register', 'change-password'];
 const PAGE_TITLES = {
-  home: 'จองห้องซ้อม', news: 'ประชาสัมพันธ์', doc: 'เอกสาร', login: 'เข้าสู่ระบบ', register: 'สมัครสมาชิก',
+  home: 'จองห้องซ้อม', doc: 'เอกสาร', login: 'เข้าสู่ระบบ', register: 'สมัครสมาชิก',
   'change-password': 'เปลี่ยนรหัสผ่าน', history: 'การจองของฉัน', admin: 'ผู้ดูแล'
 };
 const NEED_LOGIN = {
@@ -177,6 +177,12 @@ function needLogin(dest, msg) {
 
 async function route() {
   let [name, arg] = location.hash.slice(1).split('/');
+  // ลิงก์เก่า #news (หน้าประชาสัมพันธ์เดิม) → หน้าหลัก แล้วเปิดป๊อปอัปประกาศแทน
+  if (name === 'news') {
+    history.replaceState(null, '', '#home');
+    name = 'home';
+    NEWSPOP.openWhenReady = true;
+  }
   if (!PAGES.includes(name)) name = 'home';
 
   if (NEED_LOGIN[name] && !token) { afterLogin = name; loginMsg = NEED_LOGIN[name]; return replaceHash('login'); }
@@ -192,7 +198,7 @@ async function route() {
 
   if (name === 'doc') {
     if (!newsItems.length && newsPromise) await newsPromise;
-    if (!renderDocPage(Number(arg))) return replaceHash('news');
+    if (!renderDocPage(Number(arg))) return replaceHash('home');
   }
 
   const changed = name !== currentPage;
@@ -200,7 +206,7 @@ async function route() {
   document.body.dataset.page = name;
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
   document.querySelectorAll('[data-nav]').forEach(a => {
-    const on = a.dataset.nav === name || (name === 'doc' && a.dataset.nav === 'news');
+    const on = a.dataset.nav === name;
     a.classList.toggle('active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -216,7 +222,8 @@ async function route() {
   }
 
   if (name === 'home' && changed && roomsList.length) loadAvailability({ quiet: true });
-  if (name === 'news') loadNews();
+  if (name !== 'home') closeNewsPopup({ silent: true });
+  if (name === 'home') maybeOpenNewsPopup();
   if (name === 'history') loadHistory();
   if (name === 'admin') loadAdmin();
   if (name === 'login') {
@@ -244,6 +251,8 @@ function updateNavbar() {
   byId('btn-login').hidden = loggedIn;
   byId('user-menu').hidden = !loggedIn;
   byId('nav-admin').hidden = !(loggedIn && currentUser?.role === 'admin');
+  renderNewsStrip();   // แอดมินเห็นปุ่ม "ดู / แก้ไข" ส่วนลูกค้าเห็น "อ่านต่อ"
+  if (!byId('news-popup').hidden) renderNewsPopup();
   if (loggedIn) {
     const name = currentUser?.name || 'บัญชีของฉัน';
     byId('user-name').textContent = name;
@@ -438,8 +447,10 @@ async function loadNews() {
   } catch {
     newsItems = [];
   }
+  NEWSPOP.loaded = true;
   renderNewsStrip();
-  renderNewsPage();
+  if (!byId('news-popup').hidden) renderNewsPopup();
+  maybeOpenNewsPopup();
 }
 
 function pdfButton(n) {
@@ -454,7 +465,10 @@ function pdfButton(n) {
     </a>`;
 }
 
-function openPdf(id) { showPage('doc', id); }
+function openPdf(id) {
+  closeNewsPopup({ silent: true });
+  showPage('doc', id);
+}
 
 // หน้าอ่าน PDF ในเว็บ — คืนค่า false ถ้าไม่พบเอกสาร
 function renderDocPage(id) {
@@ -481,38 +495,120 @@ function renderDocPage(id) {
   return true;
 }
 
-function closePdf() { showPage('news'); }
+// ปิดหน้าอ่านเอกสาร → กลับหน้าหลักแล้วเปิดป๊อปอัปประกาศต่อจากที่อ่านค้างไว้
+function closePdf() {
+  NEWSPOP.openWhenReady = true;
+  showPage('home');
+}
 
-function renderNewsPage() {
-  const el = byId('news-list');
-  el.innerHTML = newsItems.length ? newsItems.map(n => `
+// ---------- ป๊อปอัปประกาศบนหน้าหลัก ----------
+// เด้งเองเมื่อมีประกาศที่ผู้ใช้ยังไม่เคยเห็น (จำ id ล่าสุดที่เห็นไว้ในเครื่อง) · ปิดแล้วไม่เด้งซ้ำจนกว่าจะมีประกาศใหม่
+const NEWSPOP = { loaded: false, openWhenReady: false, returnAfterDrawer: false, seenAtOpen: 0, returnFocus: null };
+const NEWS_SEEN_KEY = 'newsSeen';
+const newsSeenId = () => Number(localStorage.getItem(NEWS_SEEN_KEY) || 0);
+const newestNewsId = () => Math.max(0, ...newsItems.map(n => Number(n.id)));
+const isAdminUser = () => !!token && currentUser?.role === 'admin';
+
+function anotherLayerOpen() {
+  return !byId('pay-modal').hidden || !byId('paid-modal').hidden || !byId('drawer').hidden ||
+    byId('confirm-dialog').style.display === 'flex' || byId('slip-modal').style.display === 'flex';
+}
+
+function maybeOpenNewsPopup() {
+  if (!NEWSPOP.loaded || currentPage !== 'home' || !byId('news-popup').hidden || anotherLayerOpen()) return;
+  const unseen = newestNewsId() > newsSeenId();
+  if (NEWSPOP.openWhenReady || unseen) {
+    NEWSPOP.openWhenReady = false;
+    if (newsItems.length || isAdminUser()) openNewsPopup();
+  }
+}
+
+function openNewsPopup() {
+  const pop = byId('news-popup');
+  NEWSPOP.seenAtOpen = newsSeenId();
+  if (pop.hidden) NEWSPOP.returnFocus = document.activeElement;
+  renderNewsPopup();
+  pop.hidden = false;
+  document.body.classList.add('no-scroll');
+  byId('news-popup').querySelector('.news-modal-body').scrollTop = 0;
+  byId('np-ok').focus({ preventScroll: true });
+}
+
+// silent = ปิดเพราะไปทำอย่างอื่นต่อ (เปิด PDF / แก้ไข) — ไม่ต้องคืนโฟกัส
+function closeNewsPopup({ silent = false } = {}) {
+  const pop = byId('news-popup');
+  if (pop.hidden) return;
+  pop.hidden = true;
+  document.body.classList.remove('no-scroll');
+  // ปิดแล้ว = เห็นประกาศทั้งหมดที่มีตอนนี้แล้ว
+  localStorage.setItem(NEWS_SEEN_KEY, Math.max(newsSeenId(), newestNewsId()));
+  renderNewsStrip();
+  if (!silent) NEWSPOP.returnFocus?.focus?.({ preventScroll: true });
+}
+
+function renderNewsPopup() {
+  const admin = isAdminUser();
+  byId('np-admin').hidden = !admin;
+  byId('np-title').textContent = newsItems.length > 1 ? `ประกาศ ${newsItems.length} เรื่อง` : 'ข่าวประชาสัมพันธ์';
+  byId('np-list').innerHTML = newsItems.length ? newsItems.map(n => {
+    const id = Number(n.id);
+    const fresh = id > NEWSPOP.seenAtOpen || isNew(n);
+    return `
     <article class="news-card${n.pinned ? ' pinned' : ''}">
       <div class="news-meta">
         ${n.pinned ? '<span class="news-tag pin">📌 ปักหมุด</span>' : ''}
-        ${isNew(n) ? '<span class="news-tag new">ใหม่</span>' : ''}
+        ${fresh ? '<span class="news-tag new">ใหม่</span>' : ''}
         <span title="${esc(new Date(n.created_at).toLocaleString('th-TH'))}">${esc(timeAgo(n.created_at))}</span>
       </div>
       <h3>${esc(n.title)}</h3>
       ${n.body ? `<p class="news-body">${esc(n.body)}</p>` : ''}
       ${pdfButton(n)}
-    </article>`).join('')
-    : emptyState('📭', 'ยังไม่มีประกาศตอนนี้', 'แวะมาดูใหม่นะ');
+      ${admin ? `
+        <div class="np-item-admin">
+          <label class="np-pin">
+            <span class="switch small"><input type="checkbox" ${n.pinned ? 'checked' : ''} onchange="toggleNewsPin(${id}, this)" aria-label="ปักหมุด ${esc(n.title)}" /><span class="slider" aria-hidden="true"></span></span>
+            ปักหมุด
+          </label>
+          <button type="button" class="btn-ghost btn-sm" onclick="newsPopupEdit(${id})">แก้ไข</button>
+          <button type="button" class="btn-ghost btn-sm danger-text" onclick="adminDeleteNews(${id})">ลบ</button>
+        </div>` : ''}
+    </article>`;
+  }).join('')
+    : emptyState('📭', 'ยังไม่มีประกาศ', admin ? 'กด "+ เพิ่มประกาศ" เพื่อแจ้งข่าวถึงลูกค้า' : 'แวะมาดูใหม่นะ');
 }
 
-// แถบข่าวบนหน้าหลัก — โชว์ประกาศที่ปักหมุด หรือประกาศล่าสุด
+// แอดมินแก้ไขจากป๊อปอัป: ปิดป๊อปอัปไว้ชั่วคราว เปิดแผงแก้ไข แล้วกลับมาที่ป๊อปอัปเมื่อแก้เสร็จ/ปิดแผง
+function newsPopupEdit(id) {
+  if (!isAdminUser()) return;
+  NEWSPOP.returnAfterDrawer = true;
+  closeNewsPopup({ silent: true });
+  openNewsDrawer(id);
+}
+
+// แถบประกาศบนหน้าหลัก — กดเปิดป๊อปอัปได้ทุกเมื่อ (มีจุดบอกถ้ามีประกาศที่ยังไม่ได้ดู)
 function renderNewsStrip() {
   const el = byId('news-strip');
   const top = newsItems[0];
-  if (!top) { el.innerHTML = ''; return; }
+  if (!top) {
+    el.innerHTML = isAdminUser() ? `
+      <button type="button" class="news-strip empty" onclick="newsPopupEdit(null)">
+        <span class="news-strip-icon" aria-hidden="true">📢</span>
+        <span class="news-strip-text"><b>ยังไม่มีประกาศ</b><span>ลูกค้าจะเห็นประกาศเป็นป๊อปอัปเมื่อเปิดหน้านี้</span></span>
+        <span class="news-strip-cta">+ เพิ่มประกาศ</span>
+      </button>` : '';
+    return;
+  }
+  const unseen = newestNewsId() > newsSeenId();
   el.innerHTML = `
-    <a class="news-strip" href="#news">
+    <button type="button" class="news-strip" onclick="openNewsPopup()" aria-haspopup="dialog">
       <span class="news-strip-icon" aria-hidden="true">📢</span>
       <span class="news-strip-text">
         <b>${esc(top.title)}</b>
         <span>${esc(timeAgo(top.created_at))}${top.pdf_url ? ' · มีเอกสารแนบ' : ''}${newsItems.length > 1 ? ` · ประกาศทั้งหมด ${newsItems.length} เรื่อง` : ''}</span>
       </span>
-      <span class="news-strip-cta">อ่านต่อ ›</span>
-    </a>`;
+      ${unseen ? '<span class="news-tag new">ใหม่</span>' : ''}
+      <span class="news-strip-cta">${isAdminUser() ? 'ดู / แก้ไข ›' : 'อ่านต่อ ›'}</span>
+    </button>`;
 }
 
 // ==================== AUTH ====================
@@ -1501,6 +1597,11 @@ async function closeDrawer(force = false) {
   d.classList.remove('open');
   document.body.classList.remove('no-scroll');
   setTimeout(() => { if (!d.classList.contains('open')) { d.hidden = true; byId('drawer-body').innerHTML = ''; } }, 220);
+  // แก้ประกาศจากป๊อปอัปหน้าหลัก → ปิดแผงแล้วกลับไปที่ป๊อปอัปเดิม
+  if (NEWSPOP.returnAfterDrawer) {
+    NEWSPOP.returnAfterDrawer = false;
+    if (currentPage === 'home') return openNewsPopup();
+  }
   drawerReturnFocus?.focus?.({ preventScroll: true });
 }
 
@@ -1588,11 +1689,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!byId('drawer').hidden) return closeDrawer();
       if (!byId('pay-modal').hidden) return closePayModal();
       if (!byId('paid-modal').hidden) return goToHistory();
+      if (!byId('news-popup').hidden) return closeNewsPopup();
     }
     if (e.key === 'Tab') {
       const box = confirmFinish ? byId('confirm-dialog')
         : byId('slip-modal').style.display === 'flex' ? byId('slip-modal')
         : !byId('drawer').hidden ? byId('drawer')
+        : !byId('news-popup').hidden ? byId('news-popup')
         : !byId('pay-modal').hidden ? byId('pay-modal')
         : !byId('paid-modal').hidden ? byId('paid-modal') : null;
       if (!box) return;

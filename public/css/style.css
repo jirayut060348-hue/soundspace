@@ -300,14 +300,44 @@ body.has-checkout[data-page=home] { padding-bottom: 92px; }
 .news-strip:hover { text-decoration: none; }
 .news-strip-cta { flex: none; font-size: 13px; font-weight: 600; color: #5F56C9; }
 
-.news-hero {
-  background: linear-gradient(135deg, #7F77DD 0%, #534AB7 100%);
-  color: #fff; text-align: center; padding: 40px 24px 32px;
-}
-.news-hero h1 { font-size: 26px; font-weight: 600; margin-bottom: 6px; }
-.news-hero p  { font-size: 14px; opacity: 0.9; }
+button.news-strip { width: 100%; font: inherit; text-align: left; }
+.news-strip.empty { border-left-color: #c9c6ee; border-style: dashed; border-left-style: solid; }
+.news-strip .news-tag.new { flex: none; }
 
-#news-list { max-width: 680px; margin: 0 auto; }
+/* ---- ป๊อปอัปประกาศบนหน้าหลัก ---- */
+.modal.news-modal {
+  max-width: 560px; width: 100%; padding: 0; text-align: left; margin: auto;
+  display: flex; flex-direction: column; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+  overflow: hidden; animation: paid-pop 0.25s ease-out;
+}
+.news-modal-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 18px 18px 14px 22px; flex: none;
+  background: linear-gradient(135deg, #7F77DD 0%, #534AB7 100%); color: #fff;
+}
+.np-kicker { font-size: 12px; opacity: 0.9; }
+.modal .news-modal-head h3 { font-size: 19px; margin: 2px 0 0; color: #fff; }
+.news-modal-head .icon-btn { color: #fff; background: rgba(255,255,255,0.15); flex: none; }
+.news-modal-head .icon-btn:hover { background: rgba(255,255,255,0.28); }
+.np-admin {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none;
+  background: #FFF8E6; border-bottom: 1px solid #F3E2B3; padding: 10px 18px 10px 22px;
+  font-size: 12.5px; color: #6b5310;
+}
+.modal .np-admin .btn-primary { width: auto; margin: 0; flex: none; white-space: nowrap; }
+.news-modal-body { flex: 1; overflow-y: auto; padding: 16px 18px 4px; background: #F7F7FA; overscroll-behavior: contain; }
+.news-modal-body .news-card { margin-bottom: 12px; }
+.modal .news-modal-body .news-card h3 { font-size: 16px; margin-bottom: 6px; }
+.modal .news-modal-body p.news-body { color: #444; margin: 0; }
+.news-modal-body .empty-state { padding: 28px 10px; }
+.np-item-admin {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-top: 12px; padding-top: 10px; border-top: 1px dashed #e2e0ef;
+}
+.np-pin { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #555; margin-right: auto; cursor: pointer; }
+.news-modal-foot { flex: none; padding: 12px 18px 16px; background: #fff; border-top: 1px solid #eee; }
+.modal .news-modal-foot .btn-primary { margin: 0; padding: 12px; font-size: 15px; font-weight: 600; }
+
 .news-card {
   background: #fff; border: 1px solid #e8e8e8; border-radius: 14px;
   padding: 18px 20px; margin-bottom: 14px;
@@ -362,6 +392,12 @@ body.has-checkout[data-page=home] { padding-bottom: 92px; }
 @media (max-width: 640px) {
   .news-strip-cta { display: none; }
   .news-card { padding: 16px; }
+  /* มือถือ: ป๊อปอัปเลื่อนขึ้นจากด้านล่าง เต็มความกว้าง */
+  #news-popup { padding: 0; align-items: flex-end; }
+  .modal.news-modal { border-radius: 18px 18px 0 0; max-height: 88vh; max-height: 88dvh; margin: 0; }
+  .news-modal-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .np-admin { flex-direction: column; align-items: stretch; }
+  .modal .np-admin .btn-primary { width: 100%; }
   .doc-actions { width: 100%; }
   .doc-actions a { flex: 1; text-align: center; padding: 10px 12px; }
   .doc-frame-wrap { height: calc(100vh - 260px); min-height: 380px; }
