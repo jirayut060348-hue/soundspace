@@ -1171,3 +1171,74 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .notif-head b { white-space: nowrap; }
 .dropdown .notif-head .link-btn { display: inline; width: auto; padding: 4px 6px; color: #5F56C9; font-size: 13px; white-space: nowrap; }
 .dropdown .notif-item { display: flex; padding: 12px 14px; border-radius: 0; }
+
+/* ==================== ป๊อปอัปโปสเตอร์ (ประกาศแบบรูปเต็ม) ==================== */
+.poster-overlay {
+  position: fixed; inset: 0; z-index: 995;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px 16px;
+  background: rgba(8, 8, 14, 0.82);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  opacity: 0; transition: opacity .25s ease;
+}
+.poster-overlay[hidden] { display: none; }
+.poster-overlay.open { opacity: 1; }
+.poster {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  max-width: 100%; max-height: 100%;
+  transform: scale(.96); transition: transform .25s ease;
+}
+.poster-overlay.open .poster { transform: none; }
+.poster-stage { position: relative; display: flex; align-items: center; justify-content: center; }
+#poster-img {
+  display: block;
+  max-width: min(92vw, 760px);
+  max-height: calc(100dvh - 150px);
+  width: auto; height: auto;
+  border-radius: 6px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
+  background: #222;
+  user-select: none; -webkit-user-drag: none;
+}
+.poster-close {
+  position: absolute; top: -14px; right: -14px; z-index: 2;
+  width: 40px; height: 40px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.9); background: #1b1b24; color: #fff;
+  font-size: 17px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.4);
+}
+.poster-close:hover, .poster-close:focus-visible { background: #B4401A; outline: none; }
+.poster-nav {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+  width: 44px; height: 44px; border-radius: 50%; border: none;
+  background: rgba(255,255,255,.16); color: #fff; font-size: 28px; line-height: 1; cursor: pointer;
+}
+.poster-nav.prev { left: -58px; }
+.poster-nav.next { right: -58px; }
+.poster-nav:hover, .poster-nav:focus-visible { background: rgba(255,255,255,.32); outline: none; }
+.poster-overlay.single .poster-nav, .poster-overlay.single .poster-dots { display: none; }
+.poster-bar { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; text-align: center; max-width: min(92vw, 760px); }
+.poster-dots { display: flex; gap: 7px; }
+.poster-dots:empty { display: none; }
+.poster-dot { width: 8px; height: 8px; padding: 0; border-radius: 50%; border: none; background: rgba(255,255,255,.4); cursor: pointer; transition: width .2s, background .2s; }
+.poster-dot.on { width: 22px; border-radius: 4px; background: #fff; }
+.poster-caption { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.92); margin: 0; }
+.poster-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.poster-btn {
+  font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  padding: 9px 22px; border-radius: 999px; border: 1px solid #fff; background: #fff; color: #1b1b24;
+}
+.poster-btn.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.55); }
+.poster-btn:hover, .poster-btn:focus-visible { outline: 2px solid rgba(255,255,255,.6); outline-offset: 2px; }
+@media (max-width: 860px) {
+  .poster-nav.prev { left: 8px; }
+  .poster-nav.next { right: 8px; }
+  .poster-nav { background: rgba(0,0,0,.45); }
+}
+@media (max-width: 640px) {
+  .poster-overlay { padding: 18px 10px; }
+  #poster-img { max-width: 94vw; max-height: calc(100dvh - 170px); }
+  .poster-close { top: -12px; right: -6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .poster-overlay, .poster { transition: none; }
+}

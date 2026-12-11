@@ -494,6 +494,27 @@
     </div>
   </div>
 
+  <!-- ป๊อปอัปโปสเตอร์: เด้งเมื่อเปิดหน้าหลักและมีประกาศใหม่ที่แนบรูปไว้ — โชว์รูปเต็ม ๆ บนพื้นหลังมืด -->
+  <div class="poster-overlay" id="poster-popup" hidden onclick="if(event.target===this || event.target.classList.contains('poster-stage')) closePoster()">
+    <div class="poster" role="dialog" aria-modal="true" aria-label="ประกาศจากร้าน">
+      <div class="poster-stage">
+        <button type="button" class="poster-close" onclick="closePoster()" aria-label="ปิดประกาศ">✕</button>
+        <button type="button" class="poster-nav prev" onclick="posterGo(-1)" aria-label="รูปก่อนหน้า">‹</button>
+        <img id="poster-img" alt="" />
+        <button type="button" class="poster-nav next" onclick="posterGo(1)" aria-label="รูปถัดไป">›</button>
+      </div>
+      <div class="poster-bar">
+        <div class="poster-dots" id="poster-dots"></div>
+        <p class="poster-caption" id="poster-caption"></p>
+        <div class="poster-actions">
+          <button type="button" class="poster-btn ghost" onclick="posterToList()">อ่านรายละเอียด</button>
+          <button type="button" class="poster-btn ghost" id="poster-edit" hidden onclick="posterEdit()">✏️ แก้ไขประกาศนี้</button>
+          <button type="button" class="poster-btn" id="poster-ok" onclick="closePoster()">ปิด</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: ชำระเงิน / แนบสลิป (หลังจองสำเร็จ หรือกดจากหน้าการจองของฉัน) -->
   <div class="modal-overlay" id="pay-modal" hidden>
     <div class="modal pay-modal" role="dialog" aria-modal="true" aria-labelledby="pay-title">

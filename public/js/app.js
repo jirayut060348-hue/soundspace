@@ -224,7 +224,7 @@ async function route() {
   }
 
   if (name === 'home' && changed && roomsList.length) loadAvailability({ quiet: true });
-  if (name !== 'home') closeNewsPopup({ silent: true });
+  if (name !== 'home') { closeNewsPopup({ silent: true }); closePoster({ silent: true }); }
   if (name === 'home') maybeOpenNewsPopup();
   if (name === 'history') loadHistory();
   if (name === 'admin') loadAdmin();
@@ -257,6 +257,7 @@ function updateNavbar() {
   byId('nav-admin').hidden = !(loggedIn && currentUser?.role === 'admin');
   renderNewsStrip();   // แอดมินเห็นปุ่ม "ดู / แก้ไข" ส่วนลูกค้าเห็น "อ่านต่อ"
   if (!byId('news-popup').hidden) renderNewsPopup();
+  if (!byId('poster-popup').hidden) renderPoster();
   if (loggedIn) {
     const name = currentUser?.name || 'บัญชีของฉัน';
     byId('user-name').textContent = name;
@@ -535,12 +536,111 @@ function anotherLayerOpen() {
 }
 
 function maybeOpenNewsPopup() {
-  if (!NEWSPOP.loaded || currentPage !== 'home' || !byId('news-popup').hidden || anotherLayerOpen()) return;
+  if (!NEWSPOP.loaded || currentPage !== 'home' || !byId('news-popup').hidden || !byId('poster-popup').hidden || anotherLayerOpen()) return;
   const unseen = newestNewsId() > newsSeenId();
-  if (NEWSPOP.openWhenReady || unseen) {
+  if (NEWSPOP.openWhenReady) {
     NEWSPOP.openWhenReady = false;
     if (newsItems.length || isAdminUser()) openNewsPopup();
+  } else if (unseen) {
+    // มีประกาศที่แนบรูป → เด้งเป็นโปสเตอร์รูปเต็ม ๆ · ไม่มีรูป → กล่องรายการประกาศแบบเดิม
+    if (posterSlides().length) openPoster();
+    else openNewsPopup();
   }
+}
+
+// ---------- ป๊อปอัปโปสเตอร์ (รูปภาพเต็มจอ) ----------
+const POSTER = { slides: [], i: 0, timer: null, touchX: null };
+
+// มือถือ: ปัดซ้าย/ขวาเพื่อเปลี่ยนรูป
+document.addEventListener('DOMContentLoaded', () => {
+  const stage = document.querySelector('#poster-popup .poster-stage');
+  stage.addEventListener('touchstart', e => { POSTER.touchX = e.touches[0].clientX; }, { passive: true });
+  stage.addEventListener('touchend', e => {
+    if (POSTER.touchX == null) return;
+    const dx = e.changedTouches[0].clientX - POSTER.touchX;
+    POSTER.touchX = null;
+    if (Math.abs(dx) > 40) posterGo(dx < 0 ? 1 : -1);
+  });
+});
+
+// ทุกรูปของทุกประกาศที่แนบรูป เรียงตามลำดับประกาศ (ปักหมุดก่อน แล้วใหม่สุด)
+function posterSlides() {
+  return newsItems.flatMap(n => newsImages(n).map(url => ({ n, url }))).slice(0, 12);
+}
+
+function openPoster() {
+  POSTER.slides = posterSlides();
+  if (!POSTER.slides.length) return openNewsPopup();
+  POSTER.i = 0;
+  NEWSPOP.returnFocus = document.activeElement;
+  const pop = byId('poster-popup');
+  pop.hidden = false;
+  pop.classList.toggle('single', POSTER.slides.length === 1);
+  document.body.classList.add('no-scroll');
+  renderPoster();
+  requestAnimationFrame(() => pop.classList.add('open'));
+  byId('poster-ok').focus({ preventScroll: true });
+  startPosterTimer();
+}
+
+function renderPoster() {
+  const s = POSTER.slides[POSTER.i];
+  if (!s) return;
+  const img = byId('poster-img');
+  img.src = s.url;
+  img.alt = s.n.title;
+  byId('poster-caption').textContent = s.n.title;
+  byId('poster-dots').innerHTML = POSTER.slides.length > 1 ? POSTER.slides.map((_, k) =>
+    `<button type="button" class="poster-dot${k === POSTER.i ? ' on' : ''}" onclick="posterGo(${k - POSTER.i})" aria-label="รูปที่ ${k + 1} จาก ${POSTER.slides.length}"${k === POSTER.i ? ' aria-current="true"' : ''}></button>`).join('') : '';
+  byId('poster-edit').hidden = !isAdminUser();
+  // โหลดรูปถัดไปไว้ก่อน เลื่อนแล้วขึ้นทันที
+  const next = POSTER.slides[(POSTER.i + 1) % POSTER.slides.length];
+  if (next) new Image().src = next.url;
+}
+
+function posterGo(delta) {
+  const len = POSTER.slides.length;
+  if (len < 2 || !delta) return;
+  POSTER.i = (POSTER.i + delta + len) % len;
+  renderPoster();
+  startPosterTimer();   // กดเองแล้วเริ่มนับเวลาใหม่
+}
+
+// หลายรูป → เลื่อนเองทุก 6 วินาที (หยุดเมื่อเอาเมาส์ไปชี้)
+function startPosterTimer() {
+  clearInterval(POSTER.timer);
+  if (POSTER.slides.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    POSTER.timer = setInterval(() => { if (!byId('poster-popup').matches(':hover')) posterGo(1); }, 6000);
+}
+
+function closePoster({ silent = false } = {}) {
+  const pop = byId('poster-popup');
+  if (pop.hidden) return;
+  clearInterval(POSTER.timer);
+  pop.classList.remove('open');
+  pop.hidden = true;
+  document.body.classList.remove('no-scroll');
+  localStorage.setItem(NEWS_SEEN_KEY, Math.max(newsSeenId(), newestNewsId()));
+  renderNewsStrip();
+  if (!silent) NEWSPOP.returnFocus?.focus?.({ preventScroll: true });
+}
+
+// "อ่านรายละเอียด" → เปิดกล่องรายการประกาศ (มีข้อความเต็ม + ไฟล์แนบ)
+function posterToList() {
+  const focus = NEWSPOP.returnFocus;
+  const seenBefore = newsSeenId();
+  closePoster({ silent: true });
+  NEWSPOP.returnFocus = focus;
+  openNewsPopup();
+  NEWSPOP.seenAtOpen = seenBefore;   // ยังแสดงป้าย "ใหม่" ให้ประกาศที่เพิ่งเห็นในโปสเตอร์
+  renderNewsPopup();
+}
+
+function posterEdit() {
+  const s = POSTER.slides[POSTER.i];
+  if (!s || !isAdminUser()) return;
+  closePoster({ silent: true });
+  newsPopupEdit(Number(s.n.id));
 }
 
 function openNewsPopup() {
@@ -1822,12 +1922,18 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!byId('pay-modal').hidden) return closePayModal();
       if (!byId('paid-modal').hidden) return goToHistory();
       if (!byId('news-popup').hidden) return closeNewsPopup();
+      if (!byId('poster-popup').hidden) return closePoster();
+    }
+    if (!byId('poster-popup').hidden && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      return posterGo(e.key === 'ArrowLeft' ? -1 : 1);
     }
     if (e.key === 'Tab') {
       const box = confirmFinish ? byId('confirm-dialog')
         : byId('slip-modal').style.display === 'flex' ? byId('slip-modal')
         : !byId('drawer').hidden ? byId('drawer')
         : !byId('news-popup').hidden ? byId('news-popup')
+        : !byId('poster-popup').hidden ? byId('poster-popup')
         : !byId('pay-modal').hidden ? byId('pay-modal')
         : !byId('paid-modal').hidden ? byId('paid-modal') : null;
       if (!box) return;
