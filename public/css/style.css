@@ -705,7 +705,7 @@ button:disabled { opacity: 0.55; cursor: progress; }
   .pw-toggle { padding: 10px 10px; }
   .logo { padding: 9px 0; }
   /* หน้าแอดมินบนมือถือ: ปุ่มกรอง/แก้ไข/เปลี่ยนเดือน ให้สูงพอกดด้วยนิ้ว (≥ 40px) */
-  #page-admin .chip, #page-admin .btn-sm, #page-admin .btn-secondary, #page-admin .btn-ghost { min-height: 40px; }
+  #page-admin .chip, #page-admin .btn-sm, #page-admin .btn-secondary, #page-admin .btn-ghost, #page-admin .btn-primary { min-height: 40px; }
   #page-admin .chip { padding: 8px 14px; }
   #page-admin .btn-sm { padding: 8px 14px; font-size: 13.5px; }
   #page-admin .btn-secondary[aria-label] { min-width: 44px; padding: 8px 12px; font-size: 18px; line-height: 1; }
