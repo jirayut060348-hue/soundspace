@@ -230,6 +230,23 @@ function focusFirst(formId) {
   input?.focus();
 }
 
+// ==================== ANIMATION ====================
+// รายการที่โหลดใหม่ค่อย ๆ ลอยขึ้นทีละใบ — ใช้ Web Animations กับ element ชุดปัจจุบันเท่านั้น
+// วาดซ้ำ (เช่นกดเลือกห้อง) จะได้ element ใหม่ที่ไม่มีแอนิเมชัน จึงไม่กระตุกเล่นซ้ำ
+const REDUCE_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
+
+function playEnter(el, { step = 45, max = 10 } = {}) {
+  if (!el || REDUCE_MOTION.matches || !Element.prototype.animate) return;
+  [...el.children].slice(0, 40).forEach((child, i) => child.animate(
+    [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 380, delay: Math.min(i, max) * step, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }
+  ));
+}
+
+function playSlotsEnter() {
+  document.querySelectorAll('#time-body .time-grid').forEach(g => playEnter(g, { step: 20, max: 14 }));
+}
+
 // ==================== NAVBAR ====================
 function updateNavbar() {
   const loggedIn = !!token;
@@ -912,6 +929,7 @@ async function loadAvailability({ quiet = false } = {}) {
   renderRooms();
   renderTimeSlots();
   renderCheckout();
+  if (!quiet) { playEnter(byId('rooms-grid')); playSlotsEnter(); }
   if (BOOK.scrollToTime && BOOK.roomId) { BOOK.scrollToTime = false; smoothScroll(byId('time-section')); }
 }
 
@@ -974,7 +992,7 @@ function selectRoom(id) {
   renderRooms();
   renderTimeSlots();
   renderCheckout();
-  if (changed) smoothScroll(byId('time-section'));
+  if (changed) { playSlotsEnter(); smoothScroll(byId('time-section')); }
 }
 
 const SLOT_GROUPS = [['ช่วงเช้า', 0, 12], ['ช่วงบ่าย', 12, 17], ['ช่วงเย็น', 17, 24]];
@@ -1315,11 +1333,13 @@ async function loadHistory() {
   }
   if (!HIST.filter) HIST.filter = myBookings.some(b => phaseOf(b) === 'upcoming') ? 'upcoming' : 'all';
   renderHistory();
+  playEnter(byId('history-list'));
 }
 
 function setHistFilter(f) {
   HIST.filter = f;
   renderHistory();
+  playEnter(byId('history-list'));
 }
 
 function renderHistory() {
@@ -1766,6 +1786,7 @@ async function loadAdmin({ quiet = false } = {}) {
     Object.assign(ADMIN, { summary, bookings, users, rooms, loaded: true });
     usersById = Object.fromEntries(users.map(u => [u.id, u]));
     renderAdmin();
+    if (!quiet) playEnter(byId('admin-stats'), { step: 60 });
     // มาจากการกดแจ้งเตือน → เปิดรายละเอียดการจองนั้นเลย
     if (ADMIN.openAfterLoad) {
       const id = ADMIN.openAfterLoad;

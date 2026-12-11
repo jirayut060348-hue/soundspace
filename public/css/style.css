@@ -1104,3 +1104,70 @@ button:disabled { opacity: 0.55; cursor: progress; }
 @media (max-width: 760px) {
   .popup-admin { grid-template-columns: 1fr; }
 }
+
+/* ==================== ANIMATION ==================== */
+/* เปลี่ยนหน้า: ใช้แค่ opacity กับตัว .page (transform จะทำให้แถบ checkout แบบ fixed เลื่อนผิดที่) */
+.page.active { animation: page-fade .35s ease-out; }
+.page.active .container > .page-head,
+.booking-flow > .step-card,
+.auth-card { animation: rise-in .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+.booking-flow > .step-card:nth-child(2) { animation-delay: .08s; }
+.booking-flow > .step-card:nth-child(3) { animation-delay: .16s; }
+.admin-panel:not([hidden]) { animation: page-fade .3s ease-out; }
+
+/* Hero: ไล่สีเคลื่อนช้า ๆ + ตัวโน้ตลอยขึ้น */
+.hero {
+  position: relative; overflow: hidden; isolation: isolate;
+  background: linear-gradient(120deg, #7A71E0, #5F56C9, #463DA8, #5F56C9, #7A71E0);
+  background-size: 300% 300%;
+  animation: hero-shift 14s ease-in-out infinite;
+}
+.hero h1 { animation: rise-in .6s cubic-bezier(.2, .8, .2, 1) backwards; }
+.hero p  { animation: rise-in .6s .12s cubic-bezier(.2, .8, .2, 1) backwards; }
+.hero-notes { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.hero-notes span {
+  position: absolute; bottom: -40px; color: rgba(255, 255, 255, .22); font-size: 28px; line-height: 1;
+  animation: note-float 11s linear infinite;
+}
+.hero-notes span:nth-child(1) { left: 6%;  animation-delay: 0s;   font-size: 26px; }
+.hero-notes span:nth-child(2) { left: 18%; animation-delay: -4s;  font-size: 34px; animation-duration: 13s; }
+.hero-notes span:nth-child(3) { left: 34%; animation-delay: -8s;  font-size: 22px; }
+.hero-notes span:nth-child(4) { left: 64%; animation-delay: -2s;  font-size: 32px; animation-duration: 12s; }
+.hero-notes span:nth-child(5) { left: 80%; animation-delay: -6s;  font-size: 24px; }
+.hero-notes span:nth-child(6) { left: 92%; animation-delay: -10s; font-size: 30px; animation-duration: 14s; }
+
+/* ปุ่ม/การ์ด: ตอบสนองตอนกด */
+.btn-primary, .btn-ghost, .btn-success, .btn-danger, .btn-secondary, .chip, .date-chip, .time-slot, .stat-btn {
+  transition-property: background, border-color, color, box-shadow, transform;
+}
+.btn-primary:active:not(:disabled), .btn-ghost:active:not(:disabled), .btn-success:active:not(:disabled),
+.btn-danger:active:not(:disabled), .btn-secondary:active:not(:disabled), .chip:active,
+.date-chip:active:not(:disabled), .time-slot:active:not(:disabled) { transform: scale(.96); }
+.room-card:active:not(:disabled) { transform: scale(.98); }
+.btn-primary:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(95, 86, 201, .28); }
+
+/* เลือกแล้ว: เด้งเบา ๆ ให้รู้ว่ากดติด */
+.time-slot.selected-time, .date-chip.active, .room-check { animation: pop .3s cubic-bezier(.3, 1.6, .5, 1); }
+.step-num.done { animation: pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+.room-card.selected .room-emoji { animation: wiggle .5s ease-in-out; }
+
+@keyframes page-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes hero-shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes note-float {
+  0%   { transform: translateY(0) rotate(-8deg); opacity: 0; }
+  12%  { opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translateY(-260px) rotate(10deg); opacity: 0; }
+}
+@keyframes pop { 0% { transform: scale(.85); } 100% { transform: scale(1); } }
+@keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-8deg) scale(1.08); } 75% { transform: rotate(8deg) scale(1.08); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .page.active, .page.active .container > .page-head, .booking-flow > .step-card, .auth-card,
+  .admin-panel:not([hidden]), .hero, .hero h1, .hero p, .time-slot.selected-time, .date-chip.active,
+  .room-check, .step-num.done, .room-card.selected .room-emoji { animation: none; }
+  .hero-notes { display: none; }
+  .btn-primary:active, .btn-ghost:active, .btn-success:active, .btn-danger:active, .btn-secondary:active,
+  .chip:active, .date-chip:active, .time-slot:active, .room-card:active { transform: none; }
+}
