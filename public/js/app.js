@@ -118,6 +118,7 @@ async function loadConfig() {
   const c = CFG.contact || {};
   const contact = [c.phone && `โทร ${c.phone}`, c.line && `LINE ${c.line}`].filter(Boolean).join(' · ');
   byId('login-contact').textContent = contact ? `(${contact})` : '';
+  if (currentPage === 'forgot-password') applyForgotMailState();
   renderDateStrip();
 }
 
@@ -144,11 +145,12 @@ if ('serviceWorker' in navigator) {
 }
 
 // ==================== ROUTING (#hash → ปุ่มย้อนกลับของเบราว์เซอร์ใช้ได้ / แชร์ลิงก์ได้) ====================
-const PAGES = ['home', 'doc', 'login', 'register', 'change-password', 'history', 'admin'];
-const AUTH_PAGES = ['login', 'register', 'change-password'];
+const PAGES = ['home', 'doc', 'login', 'register', 'change-password', 'forgot-password', 'reset-password', 'history', 'admin'];
+const AUTH_PAGES = ['login', 'register', 'change-password', 'forgot-password', 'reset-password'];
 const PAGE_TITLES = {
   home: 'จองห้องซ้อม', doc: 'เอกสาร', login: 'เข้าสู่ระบบ', register: 'สมัครสมาชิก',
-  'change-password': 'เปลี่ยนรหัสผ่าน', history: 'การจองของฉัน', admin: 'ผู้ดูแล'
+  'change-password': 'เปลี่ยนรหัสผ่าน', 'forgot-password': 'ลืมรหัสผ่าน', 'reset-password': 'ตั้งรหัสผ่านใหม่',
+  history: 'การจองของฉัน', admin: 'ผู้ดูแล'
 };
 const NEED_LOGIN = {
   history: 'เข้าสู่ระบบเพื่อดูการจองของคุณ',
@@ -236,6 +238,8 @@ async function route() {
     if (currentUser?.email && !byId('cp-email').value) byId('cp-email').value = currentUser.email;
     focusFirst('cp-form');
   }
+  if (name === 'forgot-password' && changed) openForgotPage();
+  if (name === 'reset-password') openResetPage(arg);
 }
 
 // โฟกัสช่องแรกที่ยังว่าง (เฉพาะจอที่มีเมาส์ — มือถือจะได้ไม่เด้งคีย์บอร์ดขึ้นมาบังหน้าจอทันที)
@@ -618,9 +622,12 @@ function setupAuthForms() {
   byId('login-form').addEventListener('submit', doLogin);
   byId('reg-form').addEventListener('submit', doRegister);
   byId('cp-form').addEventListener('submit', doChangePassword);
+  byId('fp-form').addEventListener('submit', doForgotPassword);
+  byId('rp-form').addEventListener('submit', doResetPassword);
+  byId('fp-again').addEventListener('click', () => { showForgotStep('ask'); byId('fp-email').focus(); });
 
   // แก้ช่องที่ผิดแล้ว → ลบข้อความ error ของช่องนั้นทันที
-  for (const id of ['login-form', 'reg-form', 'cp-form']) {
+  for (const id of ['login-form', 'reg-form', 'cp-form', 'fp-form', 'rp-form']) {
     byId(id).addEventListener('input', e => {
       if (e.target.getAttribute('aria-invalid')) {
         e.target.removeAttribute('aria-invalid');
@@ -774,6 +781,114 @@ async function doChangePassword(e) {
       }
     } catch (err) {
       formAlert('cp-error', err.message);
+    }
+  });
+}
+
+// ==================== ลืมรหัสผ่าน / ตั้งรหัสผ่านใหม่จากลิงก์ในอีเมล ====================
+function showForgotStep(step) {
+  byId('fp-ask').hidden  = step !== 'ask';
+  byId('fp-sent').hidden = step !== 'sent';
+}
+
+function openForgotPage() {
+  clearFormErrors(byId('fp-form'));
+  showForgotStep('ask');
+  const email = byId('login-email').value.trim() || currentUser?.email || '';
+  if (email && !byId('fp-email').value) byId('fp-email').value = email;
+  applyForgotMailState();
+  focusFirst('fp-form');
+}
+
+// ยังไม่ได้ตั้งค่า SMTP → ส่งอีเมลไม่ได้ บอกให้ติดต่อร้านแทน (เรียกซ้ำหลังโหลด /api/config เสร็จ)
+function applyForgotMailState() {
+  const noMail = CFG.email_enabled === false;
+  byId('fp-ask').querySelector('button[type=submit]').disabled = noMail;
+  if (noMail) formAlert('fp-error', 'ตอนนี้ร้านยังไม่เปิดระบบส่งอีเมล กรุณาติดต่อร้านเพื่อให้ผู้ดูแลตั้งรหัสผ่านใหม่ให้');
+}
+
+async function doForgotPassword(e) {
+  e.preventDefault();
+  const form = byId('fp-form');
+  clearFormErrors(form);
+  const email = byId('fp-email').value.trim();
+  if (!checkFields([
+    ['fp-email', !email ? 'กรุณากรอกอีเมล' : !EMAIL_RE.test(email) ? 'รูปแบบอีเมลไม่ถูกต้อง เช่น name@gmail.com' : '']
+  ])) return;
+
+  await submitForm(form, 'กำลังส่ง…', async () => {
+    try {
+      await api('POST', '/api/auth/forgot-password', { email });
+      byId('fp-sent-email').textContent = email;
+      showForgotStep('sent');
+      byId('fp-again').focus({ preventScroll: true });
+    } catch (err) {
+      formAlert('fp-error', err.message);
+    }
+  });
+}
+
+let resetToken = '';
+async function openResetPage(tokenArg) {
+  resetToken = tokenArg || '';
+  const form = byId('rp-form');
+  clearFormErrors(form);
+  ['rp-new', 'rp-confirm'].forEach(id => { byId(id).value = ''; });
+  byId('rp-loading').hidden = false;
+  byId('rp-fields').hidden = true;
+  byId('rp-bad').hidden = true;
+  const bad = msg => {
+    byId('rp-loading').hidden = true;
+    byId('rp-bad-msg').textContent = msg || 'ลิงก์นี้หมดอายุหรือถูกใช้ไปแล้ว กรุณาขอลิงก์ใหม่';
+    byId('rp-bad').hidden = false;
+  };
+  if (!/^[a-f0-9]{64}$/.test(resetToken)) return bad('ลิงก์ไม่ถูกต้อง กรุณาเปิดลิงก์จากอีเมลอีกครั้ง หรือขอลิงก์ใหม่');
+  try {
+    const data = await api('GET', '/api/auth/reset-password/' + resetToken);
+    if (currentPage !== 'reset-password') return;
+    byId('rp-email').textContent = data.email;
+    byId('rp-loading').hidden = true;
+    byId('rp-fields').hidden = false;
+    focusFirst('rp-form');
+  } catch (err) {
+    bad(err.status === 410 ? err.message : 'ตรวจสอบลิงก์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+  }
+}
+
+async function doResetPassword(e) {
+  e.preventDefault();
+  if (byId('rp-fields').hidden) return;
+  const form = byId('rp-form');
+  clearFormErrors(form);
+  const new_password = byId('rp-new').value;
+  const confirmPw    = byId('rp-confirm').value;
+  if (!checkFields([
+    ['rp-new', new_password.length < 6 ? 'รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร' : ''],
+    ['rp-confirm', confirmPw !== new_password ? 'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน' : '']
+  ])) return;
+
+  await submitForm(form, 'กำลังบันทึก…', async () => {
+    try {
+      const data = await api('POST', '/api/auth/reset-password', { token: resetToken, new_password });
+      ['rp-new', 'rp-confirm'].forEach(id => { byId(id).value = ''; });
+      resetToken = '';
+      // ถ้าล็อกอินบัญชีอื่นค้างอยู่ ออกก่อน จะได้เข้าด้วยบัญชีที่เพิ่งตั้งรหัส
+      if (token && currentUser?.email !== data.email) logout({ quiet: true });
+      if (token) {
+        toast('ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว');
+        replaceHash('home');
+      } else {
+        toast('ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว เข้าสู่ระบบด้วยรหัสใหม่ได้เลย');
+        byId('login-email').value = data.email;
+        byId('login-password').value = '';
+        replaceHash('login');
+      }
+    } catch (err) {
+      if (err.status === 410) {
+        byId('rp-fields').hidden = true;
+        byId('rp-bad-msg').textContent = err.message;
+        byId('rp-bad').hidden = false;
+      } else formAlert('rp-error', err.message);
     }
   });
 }

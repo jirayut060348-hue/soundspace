@@ -176,10 +176,69 @@
         </span>
         <span class="form-error-inline" id="login-password-err" role="alert"></span>
       </label>
+      <p class="forgot-link"><a href="#forgot-password" id="login-forgot">ลืมรหัสผ่าน?</a></p>
       <p class="form-alert" id="login-error" role="alert" hidden></p>
       <button class="btn-primary btn-block" type="submit">เข้าสู่ระบบ</button>
       <p class="auth-switch">ยังไม่มีบัญชี? <a href="#register">สมัครสมาชิก</a></p>
-      <p class="auth-help">ลืมรหัสผ่าน? ติดต่อร้านเพื่อให้ผู้ดูแลตั้งรหัสผ่านใหม่ให้ <span id="login-contact"></span></p>
+    </form>
+  </div>
+
+  <!-- ==================== FORGOT PASSWORD ==================== -->
+  <div id="page-forgot-password" class="page">
+    <form class="auth-card" id="fp-form" novalidate>
+      <h2>ลืมรหัสผ่าน</h2>
+      <div id="fp-ask">
+        <p class="auth-lead">กรอกอีเมลที่ใช้สมัคร เราจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปให้</p>
+        <label class="form-field" for="fp-email">
+          <span class="form-label">อีเมล</span>
+          <input type="email" id="fp-email" class="field" autocomplete="email" inputmode="email" required aria-describedby="fp-email-err" />
+          <span class="form-error-inline" id="fp-email-err" role="alert"></span>
+        </label>
+        <p class="form-alert" id="fp-error" role="alert" hidden></p>
+        <button class="btn-primary btn-block" type="submit">ส่งลิงก์ตั้งรหัสผ่านใหม่</button>
+      </div>
+      <div id="fp-sent" class="auth-done" hidden>
+        <div class="auth-done-icon" aria-hidden="true">✉️</div>
+        <p><b>ตรวจอีเมลของคุณ</b></p>
+        <p>ถ้า <b id="fp-sent-email"></b> มีบัญชีอยู่ เราได้ส่งลิงก์ตั้งรหัสผ่านใหม่ไปให้แล้ว ลิงก์ใช้ได้ 30 นาที</p>
+        <p class="auth-help">ไม่เห็นอีเมล? ลองดูในโฟลเดอร์ Spam / จดหมายขยะ</p>
+        <button type="button" class="btn-secondary btn-block" id="fp-again">ส่งอีกครั้ง / ใช้อีเมลอื่น</button>
+      </div>
+      <p class="auth-help" id="fp-contact-line">หรือติดต่อร้านเพื่อให้ผู้ดูแลตั้งรหัสผ่านใหม่ให้ <span id="login-contact"></span></p>
+      <p class="auth-switch"><a href="#login">‹ กลับไปหน้าเข้าสู่ระบบ</a></p>
+    </form>
+  </div>
+
+  <!-- ==================== RESET PASSWORD (ลิงก์จากอีเมล) ==================== -->
+  <div id="page-reset-password" class="page">
+    <form class="auth-card" id="rp-form" novalidate>
+      <h2>ตั้งรหัสผ่านใหม่</h2>
+      <p class="auth-lead" id="rp-loading">กำลังตรวจสอบลิงก์…</p>
+      <div id="rp-fields" hidden>
+        <p class="auth-lead">บัญชี <b id="rp-email"></b></p>
+        <label class="form-field" for="rp-new">
+          <span class="form-label">รหัสผ่านใหม่</span>
+          <span class="pw-wrap">
+            <input type="password" id="rp-new" class="field" autocomplete="new-password" minlength="6" required aria-describedby="rp-new-hint rp-new-err" />
+            <button type="button" class="pw-toggle" aria-label="แสดงรหัสผ่าน" aria-pressed="false">แสดง</button>
+          </span>
+          <span class="form-hint" id="rp-new-hint">อย่างน้อย 6 ตัวอักษร</span>
+          <span class="form-error-inline" id="rp-new-err" role="alert"></span>
+        </label>
+        <label class="form-field" for="rp-confirm">
+          <span class="form-label">ยืนยันรหัสผ่านใหม่</span>
+          <input type="password" id="rp-confirm" class="field" autocomplete="new-password" required aria-describedby="rp-confirm-err" />
+          <span class="form-error-inline" id="rp-confirm-err" role="alert"></span>
+        </label>
+        <p class="form-alert" id="rp-error" role="alert" hidden></p>
+        <button class="btn-primary btn-block" type="submit">บันทึกรหัสผ่านใหม่</button>
+      </div>
+      <div id="rp-bad" class="auth-done" hidden>
+        <div class="auth-done-icon" aria-hidden="true">⌛</div>
+        <p id="rp-bad-msg">ลิงก์นี้หมดอายุหรือถูกใช้ไปแล้ว</p>
+        <a class="btn-primary btn-block" href="#forgot-password">ขอลิงก์ใหม่</a>
+      </div>
+      <p class="auth-switch"><a href="#login">‹ กลับไปหน้าเข้าสู่ระบบ</a></p>
     </form>
   </div>
 

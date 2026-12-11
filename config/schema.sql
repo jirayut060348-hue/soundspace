@@ -93,6 +93,18 @@ CREATE TABLE IF NOT EXISTS notifications (
   INDEX idx_user_created (user_id, created_at)
 );
 
+-- ลิงก์ตั้งรหัสผ่านใหม่ (ลืมรหัสผ่าน) — เก็บแค่ hash ของ token ใช้ได้ครั้งเดียว หมดอายุใน 30 นาที
+CREATE TABLE IF NOT EXISTS password_resets (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT NOT NULL,
+  token_hash  CHAR(64) NOT NULL UNIQUE,
+  expires_at  DATETIME NOT NULL,
+  used_at     DATETIME NULL,
+  created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_user_created (user_id, created_at)
+);
+
 -- =========================================
 -- ข้อมูลตัวอย่าง (ใส่เฉพาะตอนที่ยังไม่มีข้อมูล)
 -- =========================================

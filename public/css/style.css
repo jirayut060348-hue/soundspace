@@ -433,6 +433,16 @@ button.news-strip { width: 100%; font: inherit; text-align: left; }
 }
 .auth-switch { font-size: 14px; color: #555; text-align: center; }
 .auth-help { font-size: 12.5px; color: #6b6b6b; text-align: center; margin-top: -6px; }
+.auth-lead { font-size: 14px; color: #555; line-height: 1.6; margin-top: -6px; }
+#fp-ask, #rp-fields, .auth-done { display: flex; flex-direction: column; gap: 14px; }
+#fp-ask[hidden], #rp-fields[hidden], .auth-done[hidden] { display: none; }
+.auth-done { text-align: center; font-size: 14px; color: #444; line-height: 1.6; }
+.auth-done .auth-help { margin-top: 0; }
+.auth-done-icon { font-size: 40px; line-height: 1; }
+.auth-done a.btn-primary { text-align: center; }
+.forgot-link { text-align: right; font-size: 13.5px; margin: -8px 0 -4px; }
+.forgot-link a { color: #5F56C9; font-weight: 600; text-decoration: none; }
+.forgot-link a:hover { text-decoration: underline; }
 .error-msg   { font-size: 13px; color: #B4401A; margin-top: 10px; text-align: center; min-height: 18px; }
 
 /* ==================== การจองของฉัน ==================== */

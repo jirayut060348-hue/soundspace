@@ -2,17 +2,16 @@ const express  = require('express');
 const bcrypt   = require('bcryptjs');
 const jwt      = require('jsonwebtoken');
 const db       = require('../config/db');
-const { rateLimit }   = require('../config/rateLimit');
+const crypto   = require('crypto');
+const mailer   = require('../config/mailer');
 const { serverError } = require('../config/errors');
 const router   = express.Router();
 
-// จำกัดการเดารหัสผ่านตอนเปลี่ยนรหัสผ่าน: 10 ครั้ง / 15 นาที / IP
-// (หน้า login ไม่จำกัดจำนวนครั้งแล้ว)
-const passwordLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  message: 'พยายามหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่'
-});
+// ลืมรหัสผ่าน: ลิงก์ใช้ได้ 30 นาที · ขอซ้ำบัญชีเดิมได้ทุก 60 วินาที (กันอีเมลรัว ไม่ได้บล็อกผู้ใช้)
+const RESET_MINUTES  = 30;
+const RESET_COOLDOWN = 60;
+const sha256 = s => crypto.createHash('sha256').update(s).digest('hex');
+const TOKEN_RE = /^[a-f0-9]{64}$/;
 
 // Middleware: ตรวจ JWT Token
 function authMiddleware(req, res, next) {
@@ -96,7 +95,7 @@ router.post('/login', async (req, res) => {
 });
 
 // POST /api/auth/change-password
-router.post('/change-password', passwordLimiter, async (req, res) => {
+router.post('/change-password', async (req, res) => {
   const { email, old_password, new_password } = req.body;
   if (!email || !old_password || !new_password || [email, old_password, new_password].some(v => typeof v !== 'string'))
     return res.status(400).json({ message: 'กรุณากรอกข้อมูลให้ครบ' });
@@ -116,6 +115,94 @@ router.post('/change-password', passwordLimiter, async (req, res) => {
     res.json({ message: 'เปลี่ยนรหัสผ่านสำเร็จ' });
   } catch (err) {
     serverError(res, err, 'change-password');
+  }
+});
+
+// POST /api/auth/forgot-password — ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมล
+// ตอบข้อความเดียวกันเสมอ ไม่ว่าจะมีบัญชีหรือไม่ จะได้เดาไม่ได้ว่าอีเมลไหนสมัครไว้
+const FORGOT_OK = 'ถ้าอีเมลนี้มีบัญชีอยู่ เราได้ส่งลิงก์ตั้งรหัสผ่านใหม่ไปให้แล้ว';
+router.post('/forgot-password', async (req, res) => {
+  const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+  if (!email || email.length > 100 || !EMAIL_RE.test(email))
+    return res.status(400).json({ message: 'รูปแบบอีเมลไม่ถูกต้อง' });
+  if (!mailer.enabled())
+    return res.status(503).json({ message: 'ระบบส่งอีเมลยังไม่พร้อมใช้งาน กรุณาติดต่อร้านเพื่อให้ผู้ดูแลตั้งรหัสผ่านใหม่ให้' });
+
+  try {
+    await db.query('DELETE FROM password_resets WHERE expires_at < NOW() - INTERVAL 1 DAY');
+    const [[user]] = await db.query('SELECT id, name, email FROM users WHERE email = ?', [email]);
+    if (!user) return res.json({ message: FORGOT_OK });
+
+    const [[recent]] = await db.query(
+      'SELECT id FROM password_resets WHERE user_id = ? AND created_at > NOW() - INTERVAL ? SECOND LIMIT 1',
+      [user.id, RESET_COOLDOWN]
+    );
+    if (recent) return res.json({ message: FORGOT_OK });   // เพิ่งส่งไป ไม่ต้องส่งซ้ำ
+
+    const token = crypto.randomBytes(32).toString('hex');
+    // ขอลิงก์ใหม่ → ลิงก์เก่าที่ยังไม่ได้ใช้ใช้ไม่ได้อีก
+    await db.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL', [user.id]);
+    await db.query(
+      'INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, NOW() + INTERVAL ? MINUTE)',
+      [user.id, sha256(token), RESET_MINUTES]
+    );
+
+    const site = (process.env.SITE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+    const mail = mailer.resetEmail({ name: user.name, url: `${site}/#reset-password/${token}`, minutes: RESET_MINUTES });
+    try {
+      await mailer.sendMail({ to: user.email, ...mail });
+    } catch (err) {
+      console.error('forgot-password: ส่งอีเมลไม่สำเร็จ —', err.message);
+      await db.query('DELETE FROM password_resets WHERE token_hash = ?', [sha256(token)]);
+      return res.status(502).json({ message: 'ส่งอีเมลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง หรือติดต่อร้าน' });
+    }
+    res.json({ message: FORGOT_OK });
+  } catch (err) {
+    serverError(res, err, 'forgot-password');
+  }
+});
+
+async function findReset(token) {
+  if (typeof token !== 'string' || !TOKEN_RE.test(token)) return null;
+  const [[row]] = await db.query(
+    `SELECT r.id, r.user_id, u.email FROM password_resets r JOIN users u ON u.id = r.user_id
+     WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > NOW()`,
+    [sha256(token)]
+  );
+  return row || null;
+}
+const BAD_RESET = 'ลิงก์นี้หมดอายุหรือถูกใช้ไปแล้ว กรุณาขอลิงก์ใหม่';
+
+// GET /api/auth/reset-password/:token — เช็กว่าลิงก์ยังใช้ได้ (หน้าเว็บจะได้บอกทันทีถ้าหมดอายุ)
+router.get('/reset-password/:token', async (req, res) => {
+  try {
+    const row = await findReset(req.params.token);
+    if (!row) return res.status(410).json({ message: BAD_RESET });
+    res.json({ email: row.email });
+  } catch (err) {
+    serverError(res, err, 'reset-password/check');
+  }
+});
+
+// POST /api/auth/reset-password — ตั้งรหัสผ่านใหม่ด้วยลิงก์จากอีเมล
+router.post('/reset-password', async (req, res) => {
+  const { token, new_password } = req.body;
+  if (typeof new_password !== 'string' || new_password.length < 6)
+    return res.status(400).json({ message: 'รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร' });
+
+  try {
+    const row = await findReset(token);
+    if (!row) return res.status(410).json({ message: BAD_RESET });
+
+    // ปิดลิงก์ก่อน (เช็ก used_at IS NULL อีกรอบ) — กดซ้ำพร้อมกันจะสำเร็จแค่ครั้งเดียว
+    const [claim] = await db.query('UPDATE password_resets SET used_at = NOW() WHERE id = ? AND used_at IS NULL', [row.id]);
+    if (!claim.affectedRows) return res.status(410).json({ message: BAD_RESET });
+
+    await db.query('UPDATE users SET password = ? WHERE id = ?', [await bcrypt.hash(new_password, 10), row.user_id]);
+    await db.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL', [row.user_id]);
+    res.json({ message: 'ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว', email: row.email });
+  } catch (err) {
+    serverError(res, err, 'reset-password');
   }
 });
 

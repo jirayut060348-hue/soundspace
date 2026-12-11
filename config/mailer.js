@@ -100,4 +100,39 @@ function cancelEmail({ name, code, room, date, time, reason, paid, siteUrl }) {
   return { subject, text, html };
 }
 
-module.exports = { sendMail, cancelEmail, enabled, config };
+// ---- อีเมลลิงก์ตั้งรหัสผ่านใหม่ (ลืมรหัสผ่าน) ----
+function resetEmail({ name, url, minutes }) {
+  const subject = 'ตั้งรหัสผ่านใหม่ — DD MUSIC';
+  const text = [
+    `สวัสดีคุณ${name}`,
+    '',
+    'เราได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชีของคุณ',
+    `กดลิงก์ด้านล่างเพื่อตั้งรหัสผ่านใหม่ (ใช้ได้ ${minutes} นาที และใช้ได้ครั้งเดียว)`,
+    '',
+    url,
+    '',
+    'ถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร รหัสผ่านเดิมยังใช้ได้ตามปกติ',
+    '',
+    'DD MUSIC',
+    '(อีเมลนี้ส่งอัตโนมัติ)'
+  ].join('\n');
+
+  const html = `
+<!DOCTYPE html><html lang="th"><body style="margin:0;background:#f5f5f7;font-family:'Segoe UI',Tahoma,sans-serif">
+  <div style="max-width:520px;margin:0 auto;padding:24px 16px">
+    <div style="font-size:18px;font-weight:700;color:#3C3489;margin-bottom:14px">🎵 DD MUSIC</div>
+    <div style="background:#fff;border:1px solid #e8e8e8;border-radius:14px;padding:22px 22px 18px">
+      <div style="display:inline-block;background:#EEEDFE;color:#3C3489;font-size:13px;font-weight:600;border-radius:20px;padding:3px 12px;margin-bottom:10px">ตั้งรหัสผ่านใหม่</div>
+      <p style="margin:0 0 6px;font-size:16px;color:#1a1a1a">สวัสดีคุณ${escHtml(name)}</p>
+      <p style="margin:0 0 16px;font-size:14px;color:#444;line-height:1.7">เราได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชีของคุณ กดปุ่มด้านล่างเพื่อตั้งรหัสผ่านใหม่</p>
+      <p style="margin:0 0 16px;text-align:center"><a href="${escHtml(url)}" style="display:inline-block;background:#5F56C9;color:#fff;text-decoration:none;font-weight:600;font-size:15px;border-radius:10px;padding:12px 26px">ตั้งรหัสผ่านใหม่</a></p>
+      <p style="margin:0 0 10px;font-size:13px;color:#6b6b6b;line-height:1.6">ลิงก์นี้ใช้ได้ ${minutes} นาที และใช้ได้ครั้งเดียว ถ้ากดปุ่มไม่ได้ ให้คัดลอกลิงก์นี้ไปเปิดในเบราว์เซอร์:<br><span style="word-break:break-all;color:#5F56C9">${escHtml(url)}</span></p>
+      <div style="background:#F5F5F7;color:#444;border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.6">ถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร รหัสผ่านเดิมยังใช้ได้ตามปกติ</div>
+    </div>
+    <p style="font-size:12px;color:#888;text-align:center;margin:14px 0 0">อีเมลนี้ส่งอัตโนมัติจากระบบจองห้อง DD MUSIC</p>
+  </div>
+</body></html>`;
+  return { subject, text, html };
+}
+
+module.exports = { sendMail, cancelEmail, resetEmail, enabled, config };
