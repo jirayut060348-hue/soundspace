@@ -8,6 +8,7 @@ const { sendMail, cancelEmail } = require('../config/mailer');
 const { uploadPopupImage, removePopupImage, uploadPayImage, removePayImage } = require('../config/popupUpload');
 const { getPopup } = require('./popup');
 const { listPayImages, PAY_IMAGES_MAX } = require('./payImages');
+const { getPromptPaySettings, setPromptPaySettings, parsePromptPayId, promptPayQrDataUrl } = require('../config/promptpay');
 const { markBookingHandled } = require('../config/adminNotify');
 const router  = express.Router();
 
@@ -448,6 +449,37 @@ router.put('/popup', authMiddleware, adminOnly, uploadPopupImage, async (req, re
   } catch (err) {
     removePopupImage(newUrl);
     serverError(res, err, 'admin/popup-save');
+  }
+});
+
+// ---- QR พร้อมเพย์อัตโนมัติ ----
+// GET /api/admin/promptpay — ค่าปัจจุบัน + QR ตัวอย่าง (ยอด 100 บาท)
+router.get('/promptpay', authMiddleware, adminOnly, async (req, res) => {
+  try {
+    const s = await getPromptPaySettings();
+    res.json({ ...s, preview: s.promptpay_id ? await promptPayQrDataUrl(s.promptpay_id, 100) : null });
+  } catch (err) {
+    serverError(res, err, 'admin/promptpay');
+  }
+});
+
+// PUT /api/admin/promptpay — { promptpay_id, promptpay_name } · เว้นว่างเลขพร้อมเพย์ = ปิด QR อัตโนมัติ
+router.put('/promptpay', authMiddleware, adminOnly, async (req, res) => {
+  const rawId = typeof req.body.promptpay_id === 'string' ? req.body.promptpay_id.trim() : '';
+  const name  = typeof req.body.promptpay_name === 'string' ? req.body.promptpay_name.trim() : '';
+  if (rawId && !parsePromptPayId(rawId))
+    return res.status(400).json({ message: 'เลขพร้อมเพย์ต้องเป็นเบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน/เลขผู้เสียภาษี 13 หลัก' });
+  if (name.length > 100) return res.status(400).json({ message: 'ชื่อบัญชียาวเกิน 100 ตัวอักษร' });
+  try {
+    await setPromptPaySettings({ promptpay_id: rawId.replace(/\D/g, ''), promptpay_name: name });
+    const s = await getPromptPaySettings();
+    res.json({
+      message: s.promptpay_id ? 'บันทึกแล้ว ลูกค้าจะเห็น QR พร้อมเพย์พร้อมยอดเงินในหน้าโอนเงิน' : 'ปิด QR พร้อมเพย์อัตโนมัติแล้ว',
+      ...s,
+      preview: s.promptpay_id ? await promptPayQrDataUrl(s.promptpay_id, 100) : null
+    });
+  } catch (err) {
+    serverError(res, err, 'admin/promptpay-save');
   }
 });
 

@@ -110,6 +110,13 @@ CREATE TABLE IF NOT EXISTS pay_images (
   created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+-- ค่าตั้งของร้านที่แอดมินแก้ได้จากหน้าเว็บ (เช่น promptpay_id, promptpay_name)
+CREATE TABLE IF NOT EXISTS shop_settings (
+  name        VARCHAR(50) PRIMARY KEY,
+  value       VARCHAR(255) NULL,
+  updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
 -- ลิงก์ตั้งรหัสผ่านใหม่ (ลืมรหัสผ่าน) — เก็บแค่ hash ของ token ใช้ได้ครั้งเดียว หมดอายุใน 30 นาที
 CREATE TABLE IF NOT EXISTS password_resets (
   id          INT AUTO_INCREMENT PRIMARY KEY,

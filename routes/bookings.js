@@ -10,6 +10,7 @@ const { authMiddleware } = require('./auth');
 const { serverError }    = require('../config/errors');
 const { notify, notifyNewBooking, notifySlipUploaded, notifyCancelled } = require('../config/telegram');
 const { notifyAdminsLater } = require('../config/adminNotify');
+const { getPromptPaySettings, promptPayQrDataUrl } = require('../config/promptpay');
 const router  = express.Router();
 
 // Multer: อัปโหลดสลิป — รับเฉพาะรูป และตั้งนามสกุลไฟล์เองจากชนิดไฟล์ (ไม่เชื่อชื่อไฟล์ที่ผู้ใช้ส่งมา)
@@ -161,6 +162,28 @@ router.get('/my', authMiddleware, async (req, res) => {
     res.json(rows);
   } catch (err) {
     serverError(res, err, 'my bookings');
+  }
+});
+
+// GET /api/bookings/:id/promptpay-qr — QR พร้อมเพย์ของร้าน พร้อมยอดเงินของการจองนี้ (เฉพาะเจ้าของการจอง)
+// ยอดเงินมาจากฐานข้อมูลเสมอ ไม่รับจากเบราว์เซอร์
+router.get('/:id/promptpay-qr', authMiddleware, async (req, res) => {
+  try {
+    const pp = await getPromptPaySettings();
+    if (!pp.promptpay_id) return res.json({ enabled: false });
+    const [[b]] = await db.query('SELECT total_price, status FROM bookings WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);
+    if (!b) return res.status(404).json({ message: 'ไม่พบการจองนี้' });
+    if (b.status === 'cancelled') return res.json({ enabled: false });
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      enabled: true,
+      amount: Number(b.total_price),
+      name: pp.promptpay_name,
+      display_id: pp.display_id,
+      qr: await promptPayQrDataUrl(pp.promptpay_id, b.total_price)
+    });
+  } catch (err) {
+    serverError(res, err, 'promptpay qr');
   }
 });
 

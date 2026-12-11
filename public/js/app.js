@@ -1128,6 +1128,7 @@ function openPayModal({ id, code, price, createdAt, when = '', fresh = false, ha
   renderPayInfo();
   renderPayImages();
   loadPayImages().then(renderPayImages);   // เผื่อแอดมินเพิ่งเปลี่ยนรูป
+  loadPayQr(id);
   resetSlipPicker();
   clearInterval(PAY.timer);
   tickDeadline();
@@ -1190,6 +1191,24 @@ function renderPayImages() {
       </a>
       ${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}
     </figure>`).join('');
+}
+
+// QR พร้อมเพย์พร้อมยอดเงินของการจองนี้ — เซิร์ฟเวอร์สร้างจากเลขพร้อมเพย์ที่แอดมินตั้งไว้ (ไม่ได้ตั้ง = ซ่อน)
+async function loadPayQr(bookingId) {
+  const box = byId('pay-qr');
+  box.hidden = true;
+  box.innerHTML = '';
+  let d;
+  try { d = await api('GET', `/api/bookings/${encodeURIComponent(bookingId)}/promptpay-qr`); } catch { return; }
+  if (PAY.id !== bookingId || !d?.enabled) return;   // ผู้ใช้ปิด/เปิดการจองอื่นไปแล้ว
+  box.innerHTML = `
+    <div class="pay-qr-head"><span class="pp-mark" aria-hidden="true">PromptPay</span> สแกนจ่ายด้วยแอปธนาคาร</div>
+    <img src="${d.qr}" alt="QR พร้อมเพย์ ยอด ${esc(baht(d.amount))}" width="220" height="220" />
+    <b class="pay-qr-amount">${esc(baht(d.amount))}</b>
+    ${d.name ? `<span class="pay-qr-name">${esc(d.name)}</span>` : ''}
+    <span class="pay-qr-id mono">พร้อมเพย์ ${esc(d.display_id)}</span>
+    <a class="btn-ghost btn-sm" href="${d.qr}" download="promptpay-${esc(PAY.code || 'qr')}.png">⬇ บันทึกรูป QR</a>`;
+  box.hidden = false;
 }
 
 function setupSlipPicker() {
@@ -2476,9 +2495,46 @@ function previewSitePopup() {
 const PAY_IMAGES_MAX = 6;
 
 async function loadPayImagesAdmin() {
+  loadPromptPayAdmin();
   await loadPayImages();
   renderPayImagesAdmin();
 }
+
+// ---------- QR พร้อมเพย์อัตโนมัติ (แอดมิน) ----------
+function renderPromptPayAdmin(s) {
+  byId('ppq-id').value = s.promptpay_id || '';
+  byId('ppq-name').value = s.promptpay_name || '';
+  byId('ppq-preview').hidden = !s.preview;
+  if (s.preview) byId('ppq-img').src = s.preview;
+  byId('ppq-who').textContent = s.promptpay_id ? [s.promptpay_name, 'พร้อมเพย์ ' + s.display_id].filter(Boolean).join(' · ') : '';
+}
+
+async function loadPromptPayAdmin() {
+  try { renderPromptPayAdmin(await adminApi('GET', '/api/admin/promptpay')); }
+  catch (e) { toast(e.message, 'error'); }
+}
+
+byId('ppq-form')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = byId('ppq-error'), btn = byId('ppq-save');
+  const id = byId('ppq-id').value.trim();
+  const digits = id.replace(/\D/g, '');
+  err.textContent = '';
+  if (id && !/^(0\d{9}|66\d{9}|\d{13}|\d{15})$/.test(digits)) {
+    err.textContent = 'เลขพร้อมเพย์ต้องเป็นเบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน 13 หลัก';
+    return byId('ppq-id').focus();
+  }
+  btn.disabled = true;
+  try {
+    const s = await adminApi('PUT', '/api/admin/promptpay', { promptpay_id: id, promptpay_name: byId('ppq-name').value.trim() });
+    renderPromptPayAdmin(s);
+    toast(s.message);
+  } catch (ex) {
+    err.textContent = ex.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 function renderPayImagesAdmin() {
   const n = payImages.length;
@@ -2493,7 +2549,7 @@ function renderPayImagesAdmin() {
         <button type="button" class="btn-ghost btn-sm danger-text" onclick="payImageRemove(${Number(p.id)})">ลบ</button>
       </figcaption>
     </figure>`).join('')
-    : emptyState('🖼️', 'ยังไม่มีรูปในหน้าโอนเงิน', 'กด "เพิ่มรูป" เพื่อใส่ QR พร้อมเพย์ หรือรูปบัญชีธนาคาร');
+    : emptyState('🖼️', 'ยังไม่มีรูปในหน้าโอนเงิน', 'ไม่บังคับ — ใส่รูปบัญชีธนาคาร หรือ QR จากแอปธนาคารเพิ่มได้');
 }
 
 async function payImageUpload(file) {

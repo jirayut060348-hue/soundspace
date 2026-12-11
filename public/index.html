@@ -317,7 +317,7 @@
         <button role="tab" id="tab-rooms"    data-tab="rooms"    aria-controls="panel-rooms">ห้องซ้อม</button>
         <button role="tab" id="tab-users"    data-tab="users"    aria-controls="panel-users">สมาชิก</button>
         <button role="tab" id="tab-popup"    data-tab="popup"    aria-controls="panel-popup">ป๊อปอัป</button>
-        <button role="tab" id="tab-payimg"   data-tab="payimg"   aria-controls="panel-payimg">รูปหน้าโอนเงิน</button>
+        <button role="tab" id="tab-payimg"   data-tab="payimg"   aria-controls="panel-payimg">รับเงิน / QR</button>
         <button role="tab" id="tab-report"   data-tab="report"   aria-controls="panel-report">รายงาน</button>
       </div>
 
@@ -410,16 +410,42 @@
 
       <!-- รูปในหน้า "โอนเงินแล้วแนบสลิป" -->
       <section class="admin-panel" id="panel-payimg" role="tabpanel" aria-labelledby="tab-payimg" hidden>
+        <!-- QR พร้อมเพย์อัตโนมัติ (มียอดเงินของแต่ละการจอง) -->
+        <div class="ppq-admin">
+          <form class="ppq-form" id="ppq-form" novalidate>
+            <h3>QR พร้อมเพย์อัตโนมัติ</h3>
+            <p class="panel-hint">ใส่เลขพร้อมเพย์ของร้าน ระบบจะสร้าง QR ที่มี<b>ยอดเงินของการจองนั้น</b>ให้ลูกค้าสแกนจ่ายได้ทันที ไม่ต้องพิมพ์ยอดเอง · เว้นว่างแล้วบันทึก = ปิด QR</p>
+            <label class="form-field">
+              <span class="form-label">เลขพร้อมเพย์ (เบอร์มือถือ หรือเลขบัตรประชาชน)</span>
+              <input type="text" id="ppq-id" class="field" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="เช่น 0812345678" />
+            </label>
+            <label class="form-field">
+              <span class="form-label">ชื่อบัญชี (แสดงใต้ QR ให้ลูกค้าเช็กก่อนโอน)</span>
+              <input type="text" id="ppq-name" class="field" maxlength="100" placeholder="เช่น ร้าน DD Music" />
+            </label>
+            <p class="form-error-inline" id="ppq-error" role="alert"></p>
+            <button type="submit" class="btn-primary" id="ppq-save">บันทึก</button>
+          </form>
+          <figure class="ppq-preview" id="ppq-preview" hidden>
+            <img id="ppq-img" alt="ตัวอย่าง QR พร้อมเพย์" />
+            <figcaption>
+              <b>ตัวอย่าง (ยอด ฿100)</b>
+              <span id="ppq-who"></span>
+              <span class="cell-sub">ลองสแกนด้วยแอปธนาคาร เพื่อเช็กว่าชื่อผู้รับถูกต้อง (ไม่ต้องกดโอน)</span>
+            </figcaption>
+          </figure>
+        </div>
+
         <div class="payimg-head">
           <div>
-            <h3>รูปในหน้าโอนเงิน</h3>
-            <p class="panel-hint">รูปจะแสดงในหน้าต่าง "โอนเงินแล้วแนบสลิป" ของลูกค้า เช่น QR พร้อมเพย์ หรือรูปบัญชีธนาคาร · ลูกค้าแตะรูปเพื่อดูขนาดเต็ม/บันทึกไปสแกนได้ · สูงสุด 6 รูป</p>
+            <h3>รูปเพิ่มเติมในหน้าโอนเงิน</h3>
+            <p class="panel-hint">รูปจะแสดงในหน้าต่าง "โอนเงินแล้วแนบสลิป" ของลูกค้า เช่น รูปบัญชีธนาคาร หรือ QR ที่ได้จากแอปธนาคาร · ลูกค้าแตะรูปเพื่อดูขนาดเต็ม/บันทึกไปสแกนได้ · สูงสุด 6 รูป</p>
           </div>
         </div>
         <div class="payimg-add" id="pi-add">
           <label class="form-field">
             <span class="form-label">คำอธิบายใต้รูป (ไม่บังคับ)</span>
-            <input type="text" id="pi-caption" class="field" maxlength="100" placeholder="เช่น สแกนจ่ายด้วยพร้อมเพย์" />
+            <input type="text" id="pi-caption" class="field" maxlength="100" placeholder="เช่น บัญชีกสิกรไทย" />
           </label>
           <button type="button" class="btn-primary" id="pi-add-btn" onclick="byId('pi-file').click()">＋ เพิ่มรูป</button>
           <input type="file" id="pi-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onchange="payImageUpload(this.files[0]); this.value = ''" />
@@ -512,6 +538,7 @@
       </dl>
       <div class="pay-deadline" id="pay-deadline" role="timer"></div>
       <div class="pay-info" id="pay-info" hidden></div>
+      <div class="pay-qr" id="pay-qr" hidden></div>
       <div class="pay-images" id="pay-images" hidden></div>
 
       <input type="file" id="slip-file" class="sr-only" accept="image/jpeg,image/png,image/webp" />
