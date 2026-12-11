@@ -78,12 +78,12 @@ CREATE TABLE IF NOT EXISTS files (
   created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
--- การแจ้งเตือนถึงลูกค้า (เช่น ร้านยกเลิกการจอง) — แสดงที่ไอคอนกระดิ่งในเว็บ
+-- การแจ้งเตือนในเว็บ (ไอคอนกระดิ่ง) — ถึงลูกค้า (ร้านยกเลิกการจอง) และถึงแอดมิน (จองใหม่ / ส่งสลิป / ลูกค้ายกเลิก)
 CREATE TABLE IF NOT EXISTS notifications (
   id          INT AUTO_INCREMENT PRIMARY KEY,
   user_id     INT NOT NULL,
   booking_id  INT NULL,
-  type        VARCHAR(30) NOT NULL,       -- booking_cancelled
+  type        VARCHAR(30) NOT NULL,       -- ลูกค้า: booking_cancelled · แอดมิน: admin_new_booking / admin_slip_uploaded / admin_user_cancelled
   title       VARCHAR(150) NOT NULL,
   body        VARCHAR(500),
   read_at     DATETIME NULL,

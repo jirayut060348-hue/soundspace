@@ -7,6 +7,7 @@ const { OPEN_HOUR, CLOSE_HOUR, ALL_SLOTS, todayInBangkok } = require('../config/
 const { sendMail, cancelEmail } = require('../config/mailer');
 const { uploadPopupImage, removePopupImage } = require('../config/popupUpload');
 const { getPopup } = require('./popup');
+const { markBookingHandled } = require('../config/adminNotify');
 const router  = express.Router();
 
 // Middleware: เฉพาะ Admin — เช็กสิทธิ์จากฐานข้อมูล ไม่เชื่อ role ใน token อย่างเดียว
@@ -62,6 +63,7 @@ router.patch('/bookings/:id/confirm', authMiddleware, adminOnly, async (req, res
     );
     if (!result.affectedRows)
       return res.status(409).json({ message: 'สถานะการจองเปลี่ยนไปแล้ว กรุณารีเฟรชหน้า' });
+    await markBookingHandled(req.params.id);
     res.json({ message: 'ยืนยันการจองสำเร็จ' });
   } catch (err) {
     serverError(res, err, 'admin/confirm');
@@ -106,6 +108,7 @@ router.patch('/bookings/:id/cancel', authMiddleware, adminOnly, async (req, res)
     await conn.commit();
     conn.release();
     conn = null;
+    await markBookingHandled(req.params.id);
 
     // ส่งอีเมลหลังบันทึกเสร็จ — ส่งไม่ผ่านก็ไม่กระทบการยกเลิก (ลูกค้ายังเห็นแจ้งเตือนในเว็บ)
     const email = await emailCancel(b, reason, req);

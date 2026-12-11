@@ -277,10 +277,18 @@ function updatePendingDot() {
 }
 
 // ==================== การแจ้งเตือน (กระดิ่ง) ====================
-// ร้านยกเลิกการจอง → เซิร์ฟเวอร์สร้างแจ้งเตือนไว้ · เว็บเช็กทุก 1 นาทีและตอนกลับมาที่แท็บนี้
+// ลูกค้า: ร้านยกเลิกการจอง · แอดมิน: จองใหม่ / ส่งสลิป / ลูกค้ายกเลิก
+// เซิร์ฟเวอร์สร้างแจ้งเตือนไว้ · เว็บเช็กทุก 1 นาทีและตอนกลับมาที่แท็บนี้
 const NOTIF = { items: [], unread: 0, timer: null, loading: false };
 const NOTIF_POLL_MS = 60 * 1000;
 const notifSeenKey = () => 'notifSeen:' + (currentUser?.id ?? '');
+const NOTIF_ICON = {
+  booking_cancelled: '❌',
+  admin_new_booking: '🎸',
+  admin_slip_uploaded: '📎',
+  admin_user_cancelled: '↩️'
+};
+const isAdminNotice = n => String(n?.type || '').startsWith('admin_');
 
 async function loadNotifications() {
   if (!token || NOTIF.loading) return;
@@ -315,9 +323,13 @@ function announceNewNotifications() {
   if (!NOTIF.items.length) return;
   localStorage.setItem(notifSeenKey(), Math.max(seen, ...NOTIF.items.map(n => Number(n.id))));
   if (!fresh.length) return;
-  const msg = fresh.length === 1 ? fresh[0].title : `ร้านยกเลิกการจองของคุณ ${fresh.length} รายการ`;
-  toast(msg, 'error', { label: 'ดูรายละเอียด', fn: () => openNotification(fresh[0].id) });
+  const forAdmin = fresh.some(isAdminNotice);
+  const msg = fresh.length === 1 ? fresh[0].title
+    : forAdmin ? `มีแจ้งเตือนใหม่ ${fresh.length} รายการ` : `ร้านยกเลิกการจองของคุณ ${fresh.length} รายการ`;
+  toast(msg, forAdmin ? 'info' : 'error', { label: 'ดูรายละเอียด', fn: () => openNotification(fresh[0].id) });
   if (currentPage === 'history') loadHistory();
+  // แอดมินเปิดหน้าจัดการอยู่ → ดึงข้อมูลใหม่ให้รายการจอง/คิวสลิปตรงกับแจ้งเตือน
+  if (forAdmin && currentPage === 'admin') loadAdmin({ quiet: true });
 }
 
 function renderNotifications() {
@@ -330,7 +342,7 @@ function renderNotifications() {
   byId('notif-readall').hidden = !NOTIF.unread;
   byId('notif-list').innerHTML = NOTIF.items.length ? NOTIF.items.map(n => `
     <button type="button" class="notif-item${n.read_at ? '' : ' unread'}" data-id="${Number(n.id)}">
-      <span class="notif-icon" aria-hidden="true">${n.type === 'booking_cancelled' ? '❌' : '🔔'}</span>
+      <span class="notif-icon" aria-hidden="true">${NOTIF_ICON[n.type] || '🔔'}</span>
       <span class="notif-text">
         <b>${esc(n.title)}</b>
         <span class="notif-body">${esc(n.body || '')}</span>
@@ -384,6 +396,13 @@ function openNotification(id) {
   // เปิดดูแล้ว → toast แจ้งเตือนที่ค้างอยู่ไม่จำเป็นอีก
   document.querySelectorAll('.toast .toast-action').forEach(b => b.closest('.toast').remove());
   if (n) markNotificationsRead([n]);
+  // แจ้งเตือนของแอดมิน → ไปหน้าจัดการ แล้วเปิดรายละเอียดการจองนั้น
+  if (isAdminNotice(n)) {
+    ADMIN.openAfterLoad = n.booking_id ? Number(n.booking_id) : null;
+    if (currentPage === 'admin') loadAdmin({ quiet: true });
+    else showPage('admin');
+    return;
+  }
   HIST.filter = n?.type === 'booking_cancelled' ? 'cancelled' : HIST.filter;
   HIST.focusBooking = n?.booking_id ?? null;
   showPage('history');
@@ -1426,7 +1445,8 @@ const ADMIN = {
   summary: null, bookings: [], users: [], rooms: [],
   bookingFilter: { status: 'pending', date: '', q: '' },
   bookingLimit: 25,
-  userFilter: { role: 'all', q: '' }
+  userFilter: { role: 'all', q: '' },
+  openAfterLoad: null   // id การจองที่จะเปิดรายละเอียดหลังโหลดเสร็จ (มาจากกดแจ้งเตือน)
 };
 const ADMIN_TABS = ['overview', 'bookings', 'rooms', 'users', 'popup', 'report'];
 const BOOKING_STATUS_TABS = [['all', 'ทั้งหมด'], ['pending', 'รอยืนยัน'], ['confirmed', 'ยืนยันแล้ว'], ['cancelled', 'ยกเลิก']];
@@ -1707,6 +1727,13 @@ async function loadAdmin({ quiet = false } = {}) {
     Object.assign(ADMIN, { summary, bookings, users, rooms, loaded: true });
     usersById = Object.fromEntries(users.map(u => [u.id, u]));
     renderAdmin();
+    // มาจากการกดแจ้งเตือน → เปิดรายละเอียดการจองนั้นเลย
+    if (ADMIN.openAfterLoad) {
+      const id = ADMIN.openAfterLoad;
+      ADMIN.openAfterLoad = null;
+      if (ADMIN.bookings.some(b => Number(b.id) === id)) openBookingDrawer(id);
+      else toast('ไม่พบการจองนี้แล้ว', 'error');
+    }
     byId('admin-updated').textContent = 'อัปเดตล่าสุด ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
   } catch (e) {
     byId('admin-updated').textContent = 'โหลดข้อมูลไม่สำเร็จ — กด "รีเฟรช" เพื่อลองใหม่';

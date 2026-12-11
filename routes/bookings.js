@@ -9,6 +9,7 @@ const { CLOSE_HOUR, MAX_DURATION_HRS, ALL_SLOTS, todayInBangkok, currentHourInBa
 const { authMiddleware } = require('./auth');
 const { serverError }    = require('../config/errors');
 const { notify, notifyNewBooking, notifySlipUploaded, notifyCancelled } = require('../config/telegram');
+const { notifyAdminsLater } = require('../config/adminNotify');
 const router  = express.Router();
 
 // Multer: อัปโหลดสลิป — รับเฉพาะรูป และตั้งนามสกุลไฟล์เองจากชนิดไฟล์ (ไม่เชื่อชื่อไฟล์ที่ผู้ใช้ส่งมา)
@@ -128,6 +129,7 @@ router.post('/', authMiddleware, async (req, res) => {
 
     await conn.commit();
     notify(notifyNewBooking, result.insertId);
+    notifyAdminsLater('admin_new_booking', result.insertId);
 
     res.status(201).json({
       message: `จองสำเร็จ! กรุณาอัปโหลดสลิปภายใน ${SLIP_DEADLINE_MINUTES} นาที`,
@@ -190,7 +192,9 @@ router.patch('/:id/cancel', authMiddleware, async (req, res) => {
       [req.params.id, req.user.id]
     );
     if (!result.affectedRows)
-      return res.status(409).json({ message: 'สถานะการจองเปลี่ยนไปแล้ว กรุณารีเฟรชหน้า' });    notify(notifyCancelled, req.params.id);
+      return res.status(409).json({ message: 'สถานะการจองเปลี่ยนไปแล้ว กรุณารีเฟรชหน้า' });
+    notify(notifyCancelled, req.params.id);
+    notifyAdminsLater('admin_user_cancelled', req.params.id);
     res.json({ message: 'ยกเลิกการจองสำเร็จ' });
   } catch (err) {
     serverError(res, err, 'cancel booking');
@@ -238,6 +242,7 @@ router.post('/:id/slip', authMiddleware, uploadSlip, async (req, res) => {
     if (old?.slip_url && old.slip_url !== slip_url) deleteFile(old.slip_url);
 
     notify(notifySlipUploaded, req.params.id, req.file.buffer, filename);
+    notifyAdminsLater('admin_slip_uploaded', req.params.id);
     res.json({ message: 'อัปโหลดสลิปสำเร็จ รอการยืนยัน', slip_url });
   } catch (err) {
     if (slip_url) deleteFile(slip_url);
