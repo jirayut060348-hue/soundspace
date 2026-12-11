@@ -15,7 +15,6 @@ soundspace/
 ├── config/
 │   ├── db.js              ← เชื่อมต่อ MySQL
 │   ├── fileStore.js       ← เก็บไฟล์อัปโหลด (ฐานข้อมูล + สำเนาในโฟลเดอร์ uploads/)
-│   ├── announceUpload.js  ← รับรูปภาพของประกาศ (ลากวางได้ สูงสุด 6 รูป)
 │   ├── telegram.js        ← แจ้งเตือนแอดมินทาง Telegram
 │   ├── schema.sql         ← สร้าง Database (รันซ้ำได้)
 │   ├── migrate.js         ← ปรับฐานข้อมูลเดิมอัตโนมัติตอนเปิดเซิร์ฟเวอร์
@@ -26,7 +25,6 @@ soundspace/
 │   ├── auth.js            ← /api/auth (register, login, me)
 │   ├── rooms.js           ← /api/rooms
 │   ├── bookings.js        ← /api/bookings
-│   ├── announcements.js   ← /api/announcements
 │   └── admin.js           ← /api/admin
 ├── scripts/               ← คำสั่ง npm run ... (สร้างฐานข้อมูล, ตั้งรหัสแอดมิน, จัดไฟล์ ฯลฯ)
 ├── public/                ← หน้าเว็บ (index.html, css/, js/, ไอคอน, manifest, sw.js)
@@ -35,14 +33,14 @@ soundspace/
 │   │   ├── 2026-12/       ← แยกตามเดือนที่อัปโหลด
 │   │   │   └── SND-C48FD2_slip-1796962121988-464141.png   ← ขึ้นต้นด้วยรหัสการจอง
 │   │   └── unlinked/      ← สลิปที่ไม่มีการจองอ้างถึงแล้ว (เช่น ลูกค้าส่งใหม่แทน)
-│   └── announcements/     ← PDF ประกาศ
+│   └── announcements/     ← ไฟล์ของระบบประกาศเดิม (เอาระบบออกแล้ว เก็บไว้เป็นข้อมูลเก่า)
 └── docs/                  ← เอกสารประกอบ (ไม่ใช่โค้ด)
     ├── รายงาน/            ← บทที่ 3 (docx/pdf), สรุปการทำงานระบบ
     ├── พรีเซนต์/          ← สไลด์นำเสนอ
     └── แบบประเมิน/        ← แบบประเมิน DD MUSIC (html) + สคริปต์สร้าง Google Form
 ```
 
-### ไฟล์สลิป / PDF เก็บที่ไหน
+### ไฟล์สลิปเก็บที่ไหน
 - **ที่เก็บหลักคือฐานข้อมูล** (ตาราง `files`) — ขึ้นคลาวด์แล้วไฟล์ไม่หายแม้เซิร์ฟเวอร์รีสตาร์ต
 - ทุกครั้งที่ลูกค้าส่งสลิป ระบบเขียน **สำเนา** ลง `uploads/slips/<เดือน>/<รหัสการจอง>_...` ให้ด้วย เปิดดูจากโฟลเดอร์ได้เลย
 - ลิงก์ในเว็บยังเป็น `/uploads/...` เหมือนเดิม (เสิร์ฟจากฐานข้อมูล โฟลเดอร์ `uploads/` ไม่เปิดให้คนนอกเข้าตรง)
@@ -95,7 +93,7 @@ npm run db:check   # เช็กว่าเชื่อมต่อได้�
 npm run admin:password -- รหัสผ่านใหม่
 ```
 
-> ไฟล์ที่อัปโหลด (สลิป / PDF ประกาศ) เก็บในตาราง `files` ของฐานข้อมูล และมีสำเนาในโฟลเดอร์ `uploads/`
+> ไฟล์ที่อัปโหลด (สลิป) เก็บในตาราง `files` ของฐานข้อมูล และมีสำเนาในโฟลเดอร์ `uploads/`
 > ถ้ามีไฟล์เก่าใน `public/uploads` จากเวอร์ชันก่อน รัน `npm run files:sync -- --remove-legacy` ครั้งเดียว
 > (นำเข้าฐานข้อมูล + จัดลงโฟลเดอร์ใหม่ แล้วลบไฟล์เก่าที่ตรวจแล้วว่ามีสำเนาครบ)
 
@@ -181,7 +179,6 @@ npm start
 | GET  | /api/auth/me | ข้อมูลตัวเอง | ✅ |
 | GET  | /api/rooms | ดูห้องทั้งหมด | ❌ |
 | GET  | /api/rooms/:id/availability?date= | เช็กเวลาว่าง | ❌ |
-| GET  | /api/announcements | ข่าวประชาสัมพันธ์ (ปักหมุดขึ้นก่อน) | ❌ |
 | POST | /api/bookings | จองห้อง | ✅ |
 | GET  | /api/bookings/my | ประวัติการจอง | ✅ |
 | PATCH | /api/bookings/:id/cancel | ยกเลิกการจอง | ✅ |
@@ -190,8 +187,6 @@ npm start
 | GET  | /api/admin/summary | สถิติภาพรวม | 👑 Admin |
 | GET  | /api/admin/monthly-report?month=YYYY-MM | รายงานรายเดือน (เทียบเดือนก่อน, แยกห้อง, รายวัน, ช่วงเวลา, ลูกค้าประจำ) | 👑 Admin |
 | PATCH | /api/admin/bookings/:id/confirm | ยืนยันการจอง | 👑 Admin |
-| POST | /api/admin/announcements | เพิ่มประกาศ (multipart: title, body, pinned, pdf) | 👑 Admin |
-| PUT / DELETE | /api/admin/announcements/:id | แก้ไข (แนบ pdf ใหม่ = แทนที่, remove_pdf=1 = เอาไฟล์ออก) / ลบประกาศพร้อมไฟล์ | 👑 Admin |
 | PATCH | /api/admin/rooms/:id | แก้ไขสถานะห้อง | 👑 Admin |
 | GET  | /api/admin/users | รายชื่อผู้ใช้ทั้งหมด | 👑 Admin |
 | PATCH | /api/admin/users/:id/password | รีเซ็ตรหัสผ่านผู้ใช้ | 👑 Admin |

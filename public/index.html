@@ -66,8 +66,6 @@
     </section>
 
     <div class="container booking-flow">
-      <div id="news-strip"></div>
-
       <!-- ขั้นที่ 1 -->
       <section class="step-card" aria-labelledby="step1-title">
         <div class="step-head">
@@ -128,32 +126,6 @@
           <b id="sum-total">—</b>
         </div>
         <button class="btn-primary" id="btn-book" onclick="submitBooking()">จองเลย</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== ดูเอกสาร PDF ของประกาศ ==================== -->
-  <div id="page-doc" class="page">
-    <div class="container doc-page">
-      <button type="button" class="doc-back" onclick="closePdf()">‹ กลับไปที่ประกาศ</button>
-      <div class="doc-head">
-        <div class="doc-title">
-          <h2 id="doc-title"></h2>
-          <p><span class="news-pdf-icon">PDF</span> <span id="doc-name"></span></p>
-        </div>
-        <div class="doc-actions">
-          <a class="btn-secondary" id="doc-open" target="_blank" rel="noopener">เปิดเต็มจอ ↗</a>
-          <a class="btn-primary" id="doc-download" download>ดาวน์โหลด</a>
-        </div>
-      </div>
-      <div class="doc-frame-wrap">
-        <iframe id="doc-frame" title="เอกสาร PDF"></iframe>
-        <!-- มือถือบางรุ่นแสดง PDF ในหน้าเว็บไม่ได้ → ให้กดเปิดไฟล์แทน -->
-        <div class="doc-fallback" id="doc-fallback">
-          <div class="doc-fallback-icon">📄</div>
-          <p>เบราว์เซอร์นี้แสดง PDF ในหน้าเว็บไม่ได้<br>กดปุ่มด้านล่างเพื่อเปิดเอกสาร</p>
-          <a class="btn-primary" id="doc-fallback-open" target="_blank" rel="noopener">เปิดเอกสาร</a>
-        </div>
       </div>
     </div>
   </div>
@@ -343,7 +315,6 @@
         <button role="tab" id="tab-bookings" data-tab="bookings" aria-controls="panel-bookings">การจอง <span class="tab-count" id="tab-count-pending" hidden></span></button>
         <button role="tab" id="tab-rooms"    data-tab="rooms"    aria-controls="panel-rooms">ห้องซ้อม</button>
         <button role="tab" id="tab-users"    data-tab="users"    aria-controls="panel-users">สมาชิก</button>
-        <button role="tab" id="tab-news"     data-tab="news"     aria-controls="panel-news">ประกาศ</button>
         <button role="tab" id="tab-report"   data-tab="report"   aria-controls="panel-report">รายงาน</button>
       </div>
 
@@ -399,15 +370,6 @@
         </div>
         <p class="result-count" id="user-count" aria-live="polite"></p>
         <div id="admin-users"><p class="loading">กำลังโหลด…</p></div>
-      </section>
-
-      <!-- ประกาศ -->
-      <section class="admin-panel" id="panel-news" role="tabpanel" aria-labelledby="tab-news" hidden>
-        <div class="toolbar">
-          <p class="panel-hint" style="margin:0">ประกาศที่ปักหมุดจะขึ้นเป็นแถบบนหน้าหลัก</p>
-          <button class="btn-primary btn-sm" onclick="openNewsDrawer()">+ เพิ่มประกาศ</button>
-        </div>
-        <div id="admin-news"><p class="loading">กำลังโหลด…</p></div>
       </section>
 
       <!-- รายงาน -->
@@ -469,48 +431,6 @@
       <div class="confirm-actions">
         <a class="btn-secondary" id="slip-modal-open" target="_blank" rel="noopener">เปิดรูปเต็ม ↗</a>
         <button class="btn-primary" onclick="closeSlipModal()">ปิด</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Popup: ประกาศจากร้าน (เด้งบนหน้าหลักเมื่อมีประกาศที่ยังไม่เคยเห็น · แอดมินแก้ไขได้ในนี้) -->
-  <div class="modal-overlay" id="news-popup" hidden onclick="if(event.target===this) closeNewsPopup()">
-    <div class="modal news-modal" role="dialog" aria-modal="true" aria-labelledby="np-title">
-      <header class="news-modal-head">
-        <div>
-          <span class="np-kicker" id="np-kicker">📢 ประกาศจากร้าน</span>
-          <h3 id="np-title">ข่าวประชาสัมพันธ์</h3>
-        </div>
-        <button class="icon-btn" onclick="closeNewsPopup()" aria-label="ปิด">✕</button>
-      </header>
-      <div class="np-admin" id="np-admin" hidden>
-        <span>🛠️ โหมดผู้ดูแล — เพิ่ม แก้ไข ลบ หรือปักหมุดประกาศได้จากหน้านี้</span>
-        <button class="btn-primary btn-sm" onclick="newsPopupEdit(null)">+ เพิ่มประกาศ</button>
-      </div>
-      <div class="news-modal-body" id="np-list"></div>
-      <footer class="news-modal-foot">
-        <button class="btn-primary" id="np-ok" onclick="closeNewsPopup()">รับทราบ</button>
-      </footer>
-    </div>
-  </div>
-
-  <!-- ป๊อปอัปโปสเตอร์: เด้งเมื่อเปิดหน้าหลักและมีประกาศใหม่ที่แนบรูปไว้ — โชว์รูปเต็ม ๆ บนพื้นหลังมืด -->
-  <div class="poster-overlay" id="poster-popup" hidden onclick="if(event.target===this || event.target.classList.contains('poster-stage')) closePoster()">
-    <div class="poster" role="dialog" aria-modal="true" aria-label="ประกาศจากร้าน">
-      <div class="poster-stage">
-        <button type="button" class="poster-close" onclick="closePoster()" aria-label="ปิดประกาศ">✕</button>
-        <button type="button" class="poster-nav prev" onclick="posterGo(-1)" aria-label="รูปก่อนหน้า">‹</button>
-        <img id="poster-img" alt="" />
-        <button type="button" class="poster-nav next" onclick="posterGo(1)" aria-label="รูปถัดไป">›</button>
-      </div>
-      <div class="poster-bar">
-        <div class="poster-dots" id="poster-dots"></div>
-        <p class="poster-caption" id="poster-caption"></p>
-        <div class="poster-actions">
-          <button type="button" class="poster-btn ghost" onclick="posterToList()">อ่านรายละเอียด</button>
-          <button type="button" class="poster-btn ghost" id="poster-edit" hidden onclick="posterEdit()">✏️ แก้ไขประกาศนี้</button>
-          <button type="button" class="poster-btn" id="poster-ok" onclick="closePoster()">ปิด</button>
-        </div>
       </div>
     </div>
   </div>

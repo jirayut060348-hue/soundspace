@@ -8,7 +8,6 @@ const authRoutes   = require('./routes/auth');
 const roomRoutes    = require('./routes/rooms');
 const bookingRoutes = require('./routes/bookings');
 const adminRoutes   = require('./routes/admin');
-const newsRoutes    = require('./routes/announcements');
 const notifyRoutes  = require('./routes/notifications');
 const { expireStaleBookings } = require('./config/expireBookings');
 const { migrate } = require('./config/migrate');
@@ -73,8 +72,10 @@ app.use('/api/auth',     authRoutes);
 app.use('/api/rooms',    roomRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/admin',    adminRoutes);
-app.use('/api/announcements', newsRoutes);
 app.use('/api/notifications', notifyRoutes);
+
+// API ที่ไม่มีอยู่ (เช่น /api/announcements ของระบบประกาศที่เอาออกแล้ว) → 404 แทนการส่งหน้าเว็บกลับไป
+app.use('/api', (req, res) => res.status(404).json({ message: 'ไม่พบ API นี้' }));
 
 // Serve frontend
 app.get('*', (req, res) => {

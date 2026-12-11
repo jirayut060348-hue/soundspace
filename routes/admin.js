@@ -4,7 +4,6 @@ const db      = require('../config/db');
 const { authMiddleware, EMAIL_RE } = require('./auth');
 const { serverError }    = require('../config/errors');
 const { OPEN_HOUR, CLOSE_HOUR, ALL_SLOTS, todayInBangkok } = require('../config/booking-rules');
-const { uploadImages, parseImages, removeImages, removePdf, IMAGE_MAX_COUNT } = require('../config/announceUpload');
 const { sendMail, cancelEmail } = require('../config/mailer');
 const router  = express.Router();
 
@@ -379,87 +378,6 @@ router.patch('/users/:id/password', authMiddleware, adminOnly, async (req, res) 
     res.json({ message: 'รีเซ็ตรหัสผ่านสำเร็จ' });
   } catch (err) {
     serverError(res, err, 'admin/reset-password');
-  }
-});
-
-// ---- ข่าวประชาสัมพันธ์ ----
-// ส่งเป็น multipart/form-data: title, body, pinned, images (รูปใหม่ หลายไฟล์, ไม่บังคับ)
-// ตอนแก้ไข: keep_images = JSON รายการรูปเดิมที่จะเก็บไว้ (ตามลำดับ) — ไม่ส่งมา = รูปเดิมอยู่ครบ
-//           remove_pdf = '1' เอาไฟล์ PDF ของประกาศเก่าออก
-function parseAnnouncement(body) {
-  const title = String(body.title || '').trim();
-  const text  = String(body.body || '').trim();
-  if (!title || title.length > 150) return { error: 'กรุณาใส่หัวข้อ (ไม่เกิน 150 ตัวอักษร)' };
-  if (text.length > 5000)           return { error: 'เนื้อหายาวเกิน 5,000 ตัวอักษร' };
-  return { title, text, pinned: body.pinned === '1' || body.pinned === 'true' ? 1 : 0 };
-}
-
-// POST /api/admin/announcements — เพิ่มประกาศ
-router.post('/announcements', authMiddleware, adminOnly, uploadImages, async (req, res) => {
-  const images = req.imageUrls;
-  const a = parseAnnouncement(req.body);
-  if (a.error) {
-    removeImages(images);
-    return res.status(400).json({ message: a.error });
-  }
-  try {
-    const [result] = await db.query(
-      'INSERT INTO announcements (title, body, images, pinned) VALUES (?, ?, ?, ?)',
-      [a.title, a.text || null, images.length ? JSON.stringify(images) : null, a.pinned]
-    );
-    res.status(201).json({ message: 'เผยแพร่ประกาศแล้ว', id: result.insertId });
-  } catch (err) {
-    removeImages(images);
-    serverError(res, err, 'admin/create-announcement');
-  }
-});
-
-// PUT /api/admin/announcements/:id — แก้ไขประกาศ
-router.put('/announcements/:id', authMiddleware, adminOnly, uploadImages, async (req, res) => {
-  const added = req.imageUrls;
-  const a = parseAnnouncement(req.body);
-  if (a.error) { removeImages(added); return res.status(400).json({ message: a.error }); }
-
-  try {
-    const [rows] = await db.query('SELECT pdf_url, images FROM announcements WHERE id = ?', [req.params.id]);
-    if (!rows.length) { removeImages(added); return res.status(404).json({ message: 'ไม่พบประกาศนี้' }); }
-
-    const current = parseImages(rows[0].images);
-    // เก็บได้เฉพาะรูปที่เป็นของประกาศนี้อยู่แล้วเท่านั้น
-    const kept = req.body.keep_images === undefined ? current
-      : parseImages(req.body.keep_images).filter((u, i, arr) => current.includes(u) && arr.indexOf(u) === i);
-    const images = [...kept, ...added];
-    if (images.length > IMAGE_MAX_COUNT) {
-      removeImages(added);
-      return res.status(400).json({ message: `แนบรูปได้ไม่เกิน ${IMAGE_MAX_COUNT} รูปต่อประกาศ` });
-    }
-    const removePdfNow = req.body.remove_pdf === '1' && rows[0].pdf_url;
-
-    await db.query(
-      `UPDATE announcements SET title = ?, body = ?, images = ?, pinned = ?
-         ${removePdfNow ? ', pdf_url = NULL, pdf_name = NULL' : ''} WHERE id = ?`,
-      [a.title, a.text || null, images.length ? JSON.stringify(images) : null, a.pinned, req.params.id]
-    );
-    removeImages(current.filter(u => !kept.includes(u)));
-    if (removePdfNow) removePdf(rows[0].pdf_url);
-    res.json({ message: 'บันทึกการแก้ไขแล้ว' });
-  } catch (err) {
-    removeImages(added);
-    serverError(res, err, 'admin/update-announcement');
-  }
-});
-
-// DELETE /api/admin/announcements/:id — ลบประกาศพร้อมรูป / ไฟล์ PDF
-router.delete('/announcements/:id', authMiddleware, adminOnly, async (req, res) => {
-  try {
-    const [rows] = await db.query('SELECT pdf_url, images FROM announcements WHERE id = ?', [req.params.id]);
-    if (!rows.length) return res.status(404).json({ message: 'ไม่พบประกาศนี้' });
-    await db.query('DELETE FROM announcements WHERE id = ?', [req.params.id]);
-    removeImages(parseImages(rows[0].images));
-    removePdf(rows[0].pdf_url);
-    res.json({ message: 'ลบประกาศแล้ว' });
-  } catch (err) {
-    serverError(res, err, 'admin/delete-announcement');
   }
 });
 

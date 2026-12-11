@@ -61,7 +61,6 @@ async function api(method, path, body) {
 }
 
 // ==================== INIT ====================
-let newsPromise = null;
 
 document.addEventListener('DOMContentLoaded', () => {
   const today = localDateStr();
@@ -92,7 +91,6 @@ document.addEventListener('DOMContentLoaded', () => {
   updateNavbar();
   loadConfig();
   loadRooms();
-  newsPromise = loadNews();
   refreshSession();
   startNotifications();
 
@@ -145,10 +143,10 @@ if ('serviceWorker' in navigator) {
 }
 
 // ==================== ROUTING (#hash → ปุ่มย้อนกลับของเบราว์เซอร์ใช้ได้ / แชร์ลิงก์ได้) ====================
-const PAGES = ['home', 'doc', 'login', 'register', 'change-password', 'forgot-password', 'reset-password', 'history', 'admin'];
+const PAGES = ['home', 'login', 'register', 'change-password', 'forgot-password', 'reset-password', 'history', 'admin'];
 const AUTH_PAGES = ['login', 'register', 'change-password', 'forgot-password', 'reset-password'];
 const PAGE_TITLES = {
-  home: 'จองห้องซ้อม', doc: 'เอกสาร', login: 'เข้าสู่ระบบ', register: 'สมัครสมาชิก',
+  home: 'จองห้องซ้อม', login: 'เข้าสู่ระบบ', register: 'สมัครสมาชิก',
   'change-password': 'เปลี่ยนรหัสผ่าน', 'forgot-password': 'ลืมรหัสผ่าน', 'reset-password': 'ตั้งรหัสผ่านใหม่',
   history: 'การจองของฉัน', admin: 'ผู้ดูแล'
 };
@@ -179,13 +177,7 @@ function needLogin(dest, msg) {
 
 async function route() {
   let [name, arg] = location.hash.slice(1).split('/');
-  // ลิงก์เก่า #news (หน้าประชาสัมพันธ์เดิม) → หน้าหลัก แล้วเปิดป๊อปอัปประกาศแทน
-  if (name === 'news') {
-    history.replaceState(null, '', '#home');
-    name = 'home';
-    NEWSPOP.openWhenReady = true;
-  }
-  if (!PAGES.includes(name)) name = 'home';
+  if (!PAGES.includes(name)) name = 'home';   // ลิงก์ที่ไม่รู้จัก (รวม #news / #doc เดิม) → หน้าหลัก
 
   if (NEED_LOGIN[name] && !token) { afterLogin = name; loginMsg = NEED_LOGIN[name]; return replaceHash('login'); }
   if (name === 'admin' && currentUser?.role !== 'admin') return replaceHash('home');
@@ -196,11 +188,6 @@ async function route() {
   } else {
     afterLogin = null;
     loginMsg = '';
-  }
-
-  if (name === 'doc') {
-    if (!newsItems.length && newsPromise) await newsPromise;
-    if (!renderDocPage(Number(arg))) return replaceHash('home');
   }
 
   const changed = name !== currentPage;
@@ -217,15 +204,7 @@ async function route() {
   closeNotifPanel();
   if (changed) window.scrollTo(0, 0);
 
-  // ออกจากหน้าอ่านเอกสาร → ปิด PDF ที่เปิดค้างไว้ ไม่ให้กินหน่วยความจำ
-  if (name !== 'doc') {
-    const frame = byId('doc-frame');
-    if (frame.src && frame.src !== 'about:blank') frame.src = 'about:blank';
-  }
-
   if (name === 'home' && changed && roomsList.length) loadAvailability({ quiet: true });
-  if (name !== 'home') { closeNewsPopup({ silent: true }); closePoster({ silent: true }); }
-  if (name === 'home') maybeOpenNewsPopup();
   if (name === 'history') loadHistory();
   if (name === 'admin') loadAdmin();
   if (name === 'login') {
@@ -255,9 +234,6 @@ function updateNavbar() {
   byId('btn-login').hidden = loggedIn;
   byId('user-menu').hidden = !loggedIn;
   byId('nav-admin').hidden = !(loggedIn && currentUser?.role === 'admin');
-  renderNewsStrip();   // แอดมินเห็นปุ่ม "ดู / แก้ไข" ส่วนลูกค้าเห็น "อ่านต่อ"
-  if (!byId('news-popup').hidden) renderNewsPopup();
-  if (!byId('poster-popup').hidden) renderPoster();
   if (loggedIn) {
     const name = currentUser?.name || 'บัญชีของฉัน';
     byId('user-name').textContent = name;
@@ -423,30 +399,7 @@ function markNotificationsRead(list) {
 // แจ้งเตือนที่ยังไม่อ่านของการจองนี้ (ใช้ติดป้าย "ใหม่" ในหน้าการจองของฉัน)
 const unreadNoticeFor = bookingId => NOTIF.items.filter(n => !n.read_at && Number(n.booking_id) === Number(bookingId));
 
-// ==================== NEWS (ประชาสัมพันธ์) ====================
-let newsItems = [];
-
-// อนุญาตเฉพาะ PDF ที่อยู่ในโฟลเดอร์ /uploads/announcements/ ของเว็บเราเอง
-function safePdfUrl(url) {
-  return /^\/uploads\/announcements\/[\w.-]+\.pdf$/.test(url || '') ? url : null;
-}
-
-// รูปของประกาศ — อนุญาตเฉพาะรูปในโฟลเดอร์ /uploads/announcements/ ของเว็บเราเอง
-const newsImages = n => (Array.isArray(n?.images) ? n.images : [])
-  .filter(u => /^\/uploads\/announcements\/img-[\w-]+\.(jpg|png|webp|gif)$/.test(u));
-
-function newsGallery(n) {
-  const imgs = newsImages(n);
-  if (!imgs.length) return '';
-  return `
-    <div class="news-imgs ${imgs.length === 1 ? 'one' : imgs.length % 2 ? 'grid lead' : 'grid'}">
-      ${imgs.map((u, i) => `
-        <a href="${esc(u)}" target="_blank" rel="noopener" class="news-img" aria-label="ดูรูปที่ ${i + 1} ขนาดเต็ม">
-          <img src="${esc(u)}" alt="รูปประกอบ ${i + 1} — ${esc(n.title)}" loading="lazy" />
-        </a>`).join('')}
-    </div>`;
-}
-
+// ==================== เวลาแบบอ่านง่าย ====================
 // "เมื่อสักครู่ / 3 ชั่วโมงที่แล้ว / เมื่อวาน / 12 พ.ย. 69" — อ่านง่ายกว่าวันที่เต็ม
 function timeAgo(dt) {
   const d = new Date(dt);
@@ -457,279 +410,6 @@ function timeAgo(dt) {
   if (mins < 60 * 48) return 'เมื่อวาน';
   if (mins < 60 * 24 * 7) return `${Math.floor(mins / 1440)} วันที่แล้ว`;
   return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
-}
-
-const isNew = n => Date.now() - new Date(n.created_at) < 3 * 86400000;
-
-async function loadNews() {
-  try {
-    const res = await fetch(API + '/api/announcements');
-    newsItems = res.ok ? await res.json() : [];
-  } catch {
-    newsItems = [];
-  }
-  NEWSPOP.loaded = true;
-  renderNewsStrip();
-  if (!byId('news-popup').hidden) renderNewsPopup();
-  maybeOpenNewsPopup();
-}
-
-function pdfButton(n) {
-  const url = safePdfUrl(n.pdf_url);
-  if (!url) return '';
-  // href ไว้ให้คลิกขวา/กดค้างเปิดแท็บใหม่ได้ ส่วนคลิกปกติเปิดหน้าอ่านเอกสารในเว็บ
-  return `
-    <a class="news-pdf" href="${esc(url)}" onclick="event.preventDefault(); openPdf(${Number(n.id)})">
-      <span class="news-pdf-icon">PDF</span>
-      <span class="news-pdf-name">${esc(n.pdf_name || 'เอกสาร.pdf')}</span>
-      <span class="news-pdf-open">อ่านเอกสาร ›</span>
-    </a>`;
-}
-
-function openPdf(id) {
-  closeNewsPopup({ silent: true });
-  showPage('doc', id);
-}
-
-// หน้าอ่าน PDF ในเว็บ — คืนค่า false ถ้าไม่พบเอกสาร
-function renderDocPage(id) {
-  const n = newsItems.find(x => Number(x.id) === id);
-  const url = n && safePdfUrl(n.pdf_url);
-  if (!url) return false;
-  const name = n.pdf_name || 'เอกสาร.pdf';
-
-  byId('doc-title').textContent = n.title;
-  byId('doc-name').textContent  = name;
-  byId('doc-open').href          = url;
-  byId('doc-fallback-open').href = url;
-  const dl = byId('doc-download');
-  dl.href = url;
-  dl.setAttribute('download', name);
-
-  // navigator.pdfViewerEnabled = false เช่น Chrome บน Android → แสดงปุ่มเปิดไฟล์แทนกรอบว่าง ๆ
-  const canEmbed = navigator.pdfViewerEnabled !== false;
-  const frame = byId('doc-frame');
-  frame.style.display = canEmbed ? '' : 'none';
-  byId('doc-fallback').style.display = canEmbed ? 'none' : '';
-  const src = canEmbed ? url + '#view=FitH' : 'about:blank';
-  if (frame.getAttribute('src') !== src) frame.src = src;
-  return true;
-}
-
-// ปิดหน้าอ่านเอกสาร → กลับหน้าหลักแล้วเปิดป๊อปอัปประกาศต่อจากที่อ่านค้างไว้
-function closePdf() {
-  NEWSPOP.openWhenReady = true;
-  showPage('home');
-}
-
-// ---------- ป๊อปอัปประกาศบนหน้าหลัก ----------
-// เด้งเองเมื่อมีประกาศที่ผู้ใช้ยังไม่เคยเห็น (จำ id ล่าสุดที่เห็นไว้ในเครื่อง) · ปิดแล้วไม่เด้งซ้ำจนกว่าจะมีประกาศใหม่
-const NEWSPOP = { loaded: false, openWhenReady: false, returnAfterDrawer: false, seenAtOpen: 0, returnFocus: null };
-const NEWS_SEEN_KEY = 'newsSeen';
-const newsSeenId = () => Number(localStorage.getItem(NEWS_SEEN_KEY) || 0);
-const newestNewsId = () => Math.max(0, ...newsItems.map(n => Number(n.id)));
-const isAdminUser = () => !!token && currentUser?.role === 'admin';
-
-function anotherLayerOpen() {
-  return !byId('pay-modal').hidden || !byId('paid-modal').hidden || !byId('drawer').hidden ||
-    byId('confirm-dialog').style.display === 'flex' || byId('slip-modal').style.display === 'flex';
-}
-
-function maybeOpenNewsPopup() {
-  if (!NEWSPOP.loaded || currentPage !== 'home' || !byId('news-popup').hidden || !byId('poster-popup').hidden || anotherLayerOpen()) return;
-  const unseen = newestNewsId() > newsSeenId();
-  if (NEWSPOP.openWhenReady) {
-    NEWSPOP.openWhenReady = false;
-    if (newsItems.length || isAdminUser()) openNewsPopup();
-  } else if (unseen) {
-    // มีประกาศที่แนบรูป → เด้งเป็นโปสเตอร์รูปเต็ม ๆ · ไม่มีรูป → กล่องรายการประกาศแบบเดิม
-    if (posterSlides().length) openPoster();
-    else openNewsPopup();
-  }
-}
-
-// ---------- ป๊อปอัปโปสเตอร์ (รูปภาพเต็มจอ) ----------
-const POSTER = { slides: [], i: 0, timer: null, touchX: null };
-
-// มือถือ: ปัดซ้าย/ขวาเพื่อเปลี่ยนรูป
-document.addEventListener('DOMContentLoaded', () => {
-  const stage = document.querySelector('#poster-popup .poster-stage');
-  stage.addEventListener('touchstart', e => { POSTER.touchX = e.touches[0].clientX; }, { passive: true });
-  stage.addEventListener('touchend', e => {
-    if (POSTER.touchX == null) return;
-    const dx = e.changedTouches[0].clientX - POSTER.touchX;
-    POSTER.touchX = null;
-    if (Math.abs(dx) > 40) posterGo(dx < 0 ? 1 : -1);
-  });
-});
-
-// ทุกรูปของทุกประกาศที่แนบรูป เรียงตามลำดับประกาศ (ปักหมุดก่อน แล้วใหม่สุด)
-function posterSlides() {
-  return newsItems.flatMap(n => newsImages(n).map(url => ({ n, url }))).slice(0, 12);
-}
-
-function openPoster() {
-  POSTER.slides = posterSlides();
-  if (!POSTER.slides.length) return openNewsPopup();
-  POSTER.i = 0;
-  NEWSPOP.returnFocus = document.activeElement;
-  const pop = byId('poster-popup');
-  pop.hidden = false;
-  pop.classList.toggle('single', POSTER.slides.length === 1);
-  document.body.classList.add('no-scroll');
-  renderPoster();
-  requestAnimationFrame(() => pop.classList.add('open'));
-  byId('poster-ok').focus({ preventScroll: true });
-  startPosterTimer();
-}
-
-function renderPoster() {
-  const s = POSTER.slides[POSTER.i];
-  if (!s) return;
-  const img = byId('poster-img');
-  img.src = s.url;
-  img.alt = s.n.title;
-  byId('poster-caption').textContent = s.n.title;
-  byId('poster-dots').innerHTML = POSTER.slides.length > 1 ? POSTER.slides.map((_, k) =>
-    `<button type="button" class="poster-dot${k === POSTER.i ? ' on' : ''}" onclick="posterGo(${k - POSTER.i})" aria-label="รูปที่ ${k + 1} จาก ${POSTER.slides.length}"${k === POSTER.i ? ' aria-current="true"' : ''}></button>`).join('') : '';
-  byId('poster-edit').hidden = !isAdminUser();
-  // โหลดรูปถัดไปไว้ก่อน เลื่อนแล้วขึ้นทันที
-  const next = POSTER.slides[(POSTER.i + 1) % POSTER.slides.length];
-  if (next) new Image().src = next.url;
-}
-
-function posterGo(delta) {
-  const len = POSTER.slides.length;
-  if (len < 2 || !delta) return;
-  POSTER.i = (POSTER.i + delta + len) % len;
-  renderPoster();
-  startPosterTimer();   // กดเองแล้วเริ่มนับเวลาใหม่
-}
-
-// หลายรูป → เลื่อนเองทุก 6 วินาที (หยุดเมื่อเอาเมาส์ไปชี้)
-function startPosterTimer() {
-  clearInterval(POSTER.timer);
-  if (POSTER.slides.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-    POSTER.timer = setInterval(() => { if (!byId('poster-popup').matches(':hover')) posterGo(1); }, 6000);
-}
-
-function closePoster({ silent = false } = {}) {
-  const pop = byId('poster-popup');
-  if (pop.hidden) return;
-  clearInterval(POSTER.timer);
-  pop.classList.remove('open');
-  pop.hidden = true;
-  document.body.classList.remove('no-scroll');
-  localStorage.setItem(NEWS_SEEN_KEY, Math.max(newsSeenId(), newestNewsId()));
-  renderNewsStrip();
-  if (!silent) NEWSPOP.returnFocus?.focus?.({ preventScroll: true });
-}
-
-// "อ่านรายละเอียด" → เปิดกล่องรายการประกาศ (มีข้อความเต็ม + ไฟล์แนบ)
-function posterToList() {
-  const focus = NEWSPOP.returnFocus;
-  const seenBefore = newsSeenId();
-  closePoster({ silent: true });
-  NEWSPOP.returnFocus = focus;
-  openNewsPopup();
-  NEWSPOP.seenAtOpen = seenBefore;   // ยังแสดงป้าย "ใหม่" ให้ประกาศที่เพิ่งเห็นในโปสเตอร์
-  renderNewsPopup();
-}
-
-function posterEdit() {
-  const s = POSTER.slides[POSTER.i];
-  if (!s || !isAdminUser()) return;
-  closePoster({ silent: true });
-  newsPopupEdit(Number(s.n.id));
-}
-
-function openNewsPopup() {
-  const pop = byId('news-popup');
-  NEWSPOP.seenAtOpen = newsSeenId();
-  if (pop.hidden) NEWSPOP.returnFocus = document.activeElement;
-  renderNewsPopup();
-  pop.hidden = false;
-  document.body.classList.add('no-scroll');
-  byId('news-popup').querySelector('.news-modal-body').scrollTop = 0;
-  byId('np-ok').focus({ preventScroll: true });
-}
-
-// silent = ปิดเพราะไปทำอย่างอื่นต่อ (เปิด PDF / แก้ไข) — ไม่ต้องคืนโฟกัส
-function closeNewsPopup({ silent = false } = {}) {
-  const pop = byId('news-popup');
-  if (pop.hidden) return;
-  pop.hidden = true;
-  document.body.classList.remove('no-scroll');
-  // ปิดแล้ว = เห็นประกาศทั้งหมดที่มีตอนนี้แล้ว
-  localStorage.setItem(NEWS_SEEN_KEY, Math.max(newsSeenId(), newestNewsId()));
-  renderNewsStrip();
-  if (!silent) NEWSPOP.returnFocus?.focus?.({ preventScroll: true });
-}
-
-function renderNewsPopup() {
-  const admin = isAdminUser();
-  byId('np-admin').hidden = !admin;
-  byId('np-title').textContent = newsItems.length > 1 ? `ประกาศ ${newsItems.length} เรื่อง` : 'ข่าวประชาสัมพันธ์';
-  byId('np-list').innerHTML = newsItems.length ? newsItems.map(n => {
-    const id = Number(n.id);
-    const fresh = id > NEWSPOP.seenAtOpen || isNew(n);
-    return `
-    <article class="news-card${n.pinned ? ' pinned' : ''}">
-      <div class="news-meta">
-        ${n.pinned ? '<span class="news-tag pin">📌 ปักหมุด</span>' : ''}
-        ${fresh ? '<span class="news-tag new">ใหม่</span>' : ''}
-        <span title="${esc(new Date(n.created_at).toLocaleString('th-TH'))}">${esc(timeAgo(n.created_at))}</span>
-      </div>
-      <h3>${esc(n.title)}</h3>
-      ${n.body ? `<p class="news-body">${esc(n.body)}</p>` : ''}
-      ${newsGallery(n)}
-      ${pdfButton(n)}
-      ${admin ? `
-        <div class="np-item-admin">
-          <label class="np-pin">
-            <span class="switch small"><input type="checkbox" ${n.pinned ? 'checked' : ''} onchange="toggleNewsPin(${id}, this)" aria-label="ปักหมุด ${esc(n.title)}" /><span class="slider" aria-hidden="true"></span></span>
-            ปักหมุด
-          </label>
-          <button type="button" class="btn-ghost btn-sm" onclick="newsPopupEdit(${id})">แก้ไข</button>
-          <button type="button" class="btn-ghost btn-sm danger-text" onclick="adminDeleteNews(${id})">ลบ</button>
-        </div>` : ''}
-    </article>`;
-  }).join('')
-    : emptyState('📭', 'ยังไม่มีประกาศ', admin ? 'กด "+ เพิ่มประกาศ" เพื่อแจ้งข่าวถึงลูกค้า' : 'แวะมาดูใหม่นะ');
-}
-
-// แอดมินแก้ไขจากป๊อปอัป: ปิดป๊อปอัปไว้ชั่วคราว เปิดแผงแก้ไข แล้วกลับมาที่ป๊อปอัปเมื่อแก้เสร็จ/ปิดแผง
-function newsPopupEdit(id) {
-  if (!isAdminUser()) return;
-  NEWSPOP.returnAfterDrawer = true;
-  closeNewsPopup({ silent: true });
-  openNewsDrawer(id);
-}
-
-// แถบประกาศบนหน้าหลัก — กดเปิดป๊อปอัปได้ทุกเมื่อ (มีจุดบอกถ้ามีประกาศที่ยังไม่ได้ดู)
-function renderNewsStrip() {
-  const el = byId('news-strip');
-  const top = newsItems[0];
-  if (!top) {
-    el.innerHTML = isAdminUser() ? `
-      <button type="button" class="news-strip empty" onclick="newsPopupEdit(null)">
-        <span class="news-strip-icon" aria-hidden="true">📢</span>
-        <span class="news-strip-text"><b>ยังไม่มีประกาศ</b><span>ลูกค้าจะเห็นประกาศเป็นป๊อปอัปเมื่อเปิดหน้านี้</span></span>
-        <span class="news-strip-cta">+ เพิ่มประกาศ</span>
-      </button>` : '';
-    return;
-  }
-  const unseen = newestNewsId() > newsSeenId();
-  el.innerHTML = `
-    <button type="button" class="news-strip" onclick="openNewsPopup()" aria-haspopup="dialog">
-      <span class="news-strip-icon" aria-hidden="true">📢</span>
-      <span class="news-strip-text">
-        <b>${esc(top.title)}</b>
-        <span>${esc(timeAgo(top.created_at))}${newsImages(top).length ? ` · มีรูป ${newsImages(top).length} รูป` : top.pdf_url ? ' · มีเอกสารแนบ' : ''}${newsItems.length > 1 ? ` · ประกาศทั้งหมด ${newsItems.length} เรื่อง` : ''}</span>
-      </span>
-      ${unseen ? '<span class="news-tag new">ใหม่</span>' : ''}
-      <span class="news-strip-cta">${isAdminUser() ? 'ดู / แก้ไข ›' : 'อ่านต่อ ›'}</span>
-    </button>`;
 }
 
 // ==================== AUTH ====================
@@ -1675,7 +1355,7 @@ function bookAgain(roomId, dur) {
 }
 
 // ==================== ADMIN ====================
-// โครงหน้าแอดมิน: แท็บ (ภาพรวม / การจอง / ห้อง / สมาชิก / ประกาศ / รายงาน)
+// โครงหน้าแอดมิน: แท็บ (ภาพรวม / การจอง / ห้อง / สมาชิก / รายงาน)
 // แก้ไขข้อมูลในแผงด้านข้าง (drawer) · ผลการทำงานแจ้งด้วย toast · การกระทำที่ย้อนไม่ได้ถามยืนยันด้วยกล่องของเว็บเอง
 
 // อนุญาตเฉพาะลิงก์สลิปที่อยู่ในโฟลเดอร์ /uploads/ ของเว็บเราเอง
@@ -1692,7 +1372,7 @@ const ADMIN = {
   bookingLimit: 25,
   userFilter: { role: 'all', q: '' }
 };
-const ADMIN_TABS = ['overview', 'bookings', 'rooms', 'users', 'news', 'report'];
+const ADMIN_TABS = ['overview', 'bookings', 'rooms', 'users', 'report'];
 const BOOKING_STATUS_TABS = [['all', 'ทั้งหมด'], ['pending', 'รอยืนยัน'], ['confirmed', 'ยืนยันแล้ว'], ['cancelled', 'ยกเลิก']];
 const USER_ROLE_TABS = [['all', 'ทั้งหมด'], ['user', 'สมาชิก'], ['admin', 'แอดมิน']];
 const CANCEL_PRESETS = ['สลิปไม่ชัด อ่านยอดเงินไม่ได้', 'ยอดเงินไม่ตรงกับราคา', 'ไม่พบยอดโอนเข้าบัญชี', 'ลูกค้าแจ้งขอยกเลิก', 'ห้องไม่พร้อมให้บริการ'];
@@ -1829,11 +1509,6 @@ async function closeDrawer(force = false) {
   d.classList.remove('open');
   document.body.classList.remove('no-scroll');
   setTimeout(() => { if (!d.classList.contains('open')) { d.hidden = true; byId('drawer-body').innerHTML = ''; } }, 220);
-  // แก้ประกาศจากป๊อปอัปหน้าหลัก → ปิดแผงแล้วกลับไปที่ป๊อปอัปเดิม
-  if (NEWSPOP.returnAfterDrawer) {
-    NEWSPOP.returnAfterDrawer = false;
-    if (currentPage === 'home') return openNewsPopup();
-  }
   drawerReturnFocus?.focus?.({ preventScroll: true });
 }
 
@@ -1921,19 +1596,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!byId('drawer').hidden) return closeDrawer();
       if (!byId('pay-modal').hidden) return closePayModal();
       if (!byId('paid-modal').hidden) return goToHistory();
-      if (!byId('news-popup').hidden) return closeNewsPopup();
-      if (!byId('poster-popup').hidden) return closePoster();
-    }
-    if (!byId('poster-popup').hidden && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-      e.preventDefault();
-      return posterGo(e.key === 'ArrowLeft' ? -1 : 1);
     }
     if (e.key === 'Tab') {
       const box = confirmFinish ? byId('confirm-dialog')
         : byId('slip-modal').style.display === 'flex' ? byId('slip-modal')
         : !byId('drawer').hidden ? byId('drawer')
-        : !byId('news-popup').hidden ? byId('news-popup')
-        : !byId('poster-popup').hidden ? byId('poster-popup')
         : !byId('pay-modal').hidden ? byId('pay-modal')
         : !byId('paid-modal').hidden ? byId('paid-modal') : null;
       if (!box) return;
@@ -1988,7 +1655,6 @@ async function loadAdmin({ quiet = false } = {}) {
   } finally {
     btn.disabled = false;
   }
-  loadNews().then(renderAdminNews);
   if (ADMIN.tab === 'report' && quiet) loadMonthlyReport();
 }
 
@@ -2530,251 +2196,6 @@ async function copyText(text, btn) {
     if (btn) { btn.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => { if (btn.isConnected) btn.textContent = 'คัดลอก'; }, 1800); }
   } catch {
     toast('คัดลอกอัตโนมัติไม่ได้ กรุณาเลือกข้อความแล้วคัดลอกเอง', 'info');
-  }
-}
-
-// ---------- ประกาศ ----------
-let newsRemovePdf = false;
-
-function renderAdminNews() {
-  const el = byId('admin-news');
-  el.innerHTML = newsItems.length ? `
-    <table class="admin-table data-table">
-      <thead><tr><th>ประกาศ</th><th>รูป / ไฟล์</th><th>ปักหมุด</th><th>เผยแพร่เมื่อ</th><th><span class="sr-only">จัดการ</span></th></tr></thead>
-      <tbody>
-        ${newsItems.map(n => {
-          const id = Number(n.id), pdf = safePdfUrl(n.pdf_url), imgs = newsImages(n);
-          return `
-          <tr class="click-row" tabindex="0" onclick="openNewsDrawer(${id})"
-              onkeydown="if(event.key==='Enter' && event.target===this) openNewsDrawer(${id})">
-            <td data-label="ประกาศ"><b>${esc(n.title)}</b>${n.body ? `<div class="cell-sub clamp">${esc(n.body)}</div>` : ''}</td>
-            <td data-label="รูป / ไฟล์" onclick="event.stopPropagation()">
-              ${imgs.length ? `<a href="${esc(imgs[0])}" target="_blank" rel="noopener" class="img-cell"><img src="${esc(imgs[0])}" alt="" loading="lazy" />${imgs.length > 1 ? `<span>+${imgs.length - 1}</span>` : ''}</a>` : ''}
-              ${pdf ? `<a href="${esc(pdf)}" target="_blank" rel="noopener" class="pdf-link"><span class="news-pdf-icon">PDF</span> ${esc(n.pdf_name || 'เปิดไฟล์')}</a>` : ''}
-              ${!imgs.length && !pdf ? '<span class="muted">—</span>' : ''}
-            </td>
-            <td data-label="ปักหมุด" onclick="event.stopPropagation()">
-              <label class="switch small"><input type="checkbox" ${n.pinned ? 'checked' : ''} onchange="toggleNewsPin(${id}, this)" aria-label="ปักหมุด ${esc(n.title)}" /><span class="slider" aria-hidden="true"></span></label>
-            </td>
-            <td data-label="เผยแพร่เมื่อ" class="cell-sub" title="${esc(new Date(n.created_at).toLocaleString('th-TH'))}">${esc(timeAgo(n.created_at))}</td>
-            <td class="row-actions" onclick="event.stopPropagation()">
-              <button class="btn-ghost btn-sm" onclick="openNewsDrawer(${id})">แก้ไข</button>
-              <button class="btn-ghost btn-sm danger-text" onclick="adminDeleteNews(${id})">ลบ</button>
-            </td>
-          </tr>`;
-        }).join('')}
-      </tbody>
-    </table>`
-    : emptyState('📢', 'ยังไม่มีประกาศ', 'กด "+ เพิ่มประกาศ" เพื่อแจ้งข่าวถึงลูกค้า');
-}
-
-function newsFormData(n, { pinned = n.pinned } = {}) {
-  const form = new FormData();
-  form.append('title', n.title);
-  form.append('body', n.body || '');
-  form.append('pinned', pinned ? '1' : '0');
-  return form;
-}
-
-async function toggleNewsPin(id, input) {
-  const n = newsItems.find(x => Number(x.id) === id);
-  if (!n) return;
-  input.disabled = true;
-  try {
-    await adminApi('PUT', `/api/admin/announcements/${encodeURIComponent(id)}`, newsFormData(n, { pinned: input.checked }));
-    toast(input.checked ? 'ปักหมุดประกาศแล้ว' : 'เลิกปักหมุดแล้ว');
-    await loadNews();
-    renderAdminNews();
-  } catch (e) {
-    input.checked = !input.checked;
-    toast(e.message, 'error');
-  } finally {
-    if (input.isConnected) input.disabled = false;
-  }
-}
-
-function renderCurrentPdf(n) {
-  const box = byId('nf-current-pdf');
-  if (!box) return;
-  const pdf = n && !newsRemovePdf ? safePdfUrl(n.pdf_url) : null;
-  box.hidden = !pdf;
-  box.innerHTML = pdf ? `
-    <span class="news-pdf-icon">PDF</span>
-    <a href="${esc(pdf)}" target="_blank" rel="noopener">${esc(n.pdf_name || 'เอกสาร.pdf')}</a>
-    <span class="muted">(ไฟล์แนบเดิม)</span>
-    <button type="button" class="btn-ghost btn-sm danger-text" onclick="newsRemovePdf = true; drawerDirty = true; renderCurrentPdf(null)">เอาไฟล์ออก</button>` : '';
-}
-
-function openNewsDrawer(id = null) {
-  const n = id ? newsItems.find(x => Number(x.id) === id) : null;
-  newsRemovePdf = false;
-  const body = `
-    <form id="news-form" class="form" novalidate onsubmit="event.preventDefault(); adminSaveNews(${n ? Number(n.id) : 'null'})">
-      ${formField({ id: 'nf-title', label: 'หัวข้อ', value: n?.title || '', max: 150, required: true, hint: 'สั้น ชัด เช่น "ปิดปรับปรุงห้อง C วันที่ 5 ธ.ค."' })}
-      <label class="form-field" for="nf-body">
-        <span class="form-label">รายละเอียด</span>
-        <textarea id="nf-body" class="field" rows="6" maxlength="5000" placeholder="เขียนเหมือนคุยกับลูกค้า เช่น ช่วงนี้ห้อง C ขอปิดเปลี่ยนชุดกลองใหม่ 1 วันนะครับ">${esc(n?.body || '')}</textarea>
-        <span class="form-hint"><span class="counter" data-for="nf-body"></span></span>
-      </label>
-      <div class="form-field">
-        <span class="form-label">รูปภาพ</span>
-        <div class="img-drop" id="nf-drop" tabindex="0" role="button" aria-describedby="nf-images-hint nf-images-err"
-             onclick="byId('nf-images').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();byId('nf-images').click()}">
-          <span class="img-drop-icon" aria-hidden="true">🖼️</span>
-          <b>ลากรูปมาวางที่นี่</b>
-          <span>หรือ <u>คลิกเพื่อเลือกรูป</u> · กด Ctrl+V วางรูปที่คัดลอกไว้ก็ได้</span>
-        </div>
-        <input type="file" id="nf-images" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onchange="nfAddFiles(this.files); this.value = ''" />
-        <div class="img-thumbs" id="nf-thumbs"></div>
-        <span class="form-hint" id="nf-images-hint">ไม่บังคับ · สูงสุด ${NF_MAX_IMAGES} รูป · JPG, PNG, WEBP, GIF · รูปใหญ่จะย่อให้อัตโนมัติ</span>
-        <span class="form-error-inline" id="nf-images-err" role="alert"></span>
-        <div class="file-current" id="nf-current-pdf" hidden></div>
-      </div>
-      <label class="check-row"><input type="checkbox" id="nf-pinned" ${n?.pinned ? 'checked' : ''} /> 📌 ปักหมุดไว้บนสุด (แสดงเป็นแถบบนหน้าหลัก)</label>
-      <button type="submit" hidden></button>
-    </form>`;
-  openDrawer(n ? 'แก้ไขประกาศ' : 'เพิ่มประกาศใหม่', body, `
-    ${n ? `<button class="btn-ghost danger-text push-left" onclick="adminDeleteNews(${Number(n.id)})">ลบประกาศ</button>` : ''}
-    <button class="btn-secondary" onclick="closeDrawer()">ยกเลิก</button>
-    <button class="btn-primary" id="nf-save" onclick="adminSaveNews(${n ? Number(n.id) : 'null'})">${n ? 'บันทึก' : 'เผยแพร่'}</button>`);
-  renderCurrentPdf(n);
-  nfSetImages(n ? newsImages(n).map(url => ({ url })) : []);
-  updateCounters();
-}
-
-// ---------- รูปภาพในฟอร์มประกาศ: ลากวาง / คลิกเลือก / Ctrl+V ----------
-const NF_MAX_IMAGES = 6;
-const NF_MAX_BYTES  = 5 * 1024 * 1024;
-let nfImages = [];   // [{ url } = รูปเดิม | { file, preview } = รูปใหม่]
-
-function nfSetImages(list) {
-  nfImages.forEach(i => i.preview && URL.revokeObjectURL(i.preview));
-  nfImages = list;
-  renderNfThumbs();
-}
-
-function renderNfThumbs() {
-  const box = byId('nf-thumbs');
-  if (!box) return;
-  box.innerHTML = nfImages.map((img, i) => `
-    <figure class="img-thumb">
-      <img src="${esc(img.url || img.preview)}" alt="รูปที่ ${i + 1}" />
-      <button type="button" class="img-thumb-del" onclick="nfRemoveImage(${i})" aria-label="เอารูปที่ ${i + 1} ออก">✕</button>
-      ${i === 0 && nfImages.length > 1 ? '<span class="img-thumb-tag">รูปแรก</span>' : ''}
-    </figure>`).join('');
-  const full = nfImages.length >= NF_MAX_IMAGES;
-  byId('nf-drop').classList.toggle('full', full);
-  byId('nf-drop').querySelector('b').textContent = full ? `ครบ ${NF_MAX_IMAGES} รูปแล้ว` : nfImages.length ? 'ลากรูปมาเพิ่มได้อีก' : 'ลากรูปมาวางที่นี่';
-}
-
-function nfRemoveImage(i) {
-  const [img] = nfImages.splice(i, 1);
-  if (img?.preview) URL.revokeObjectURL(img.preview);
-  drawerDirty = true;
-  renderNfThumbs();
-}
-
-// รูปใหญ่ (เช่น ถ่ายจากมือถือ) → ย่อด้านยาวเหลือ 1920px ก่อนอัปโหลด เร็วขึ้นและไม่ติดลิมิต 5MB
-async function nfShrink(file) {
-  if (file.type === 'image/gif' || file.size < 1.5 * 1024 * 1024) return file;
-  try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bmp.width * scale);
-    canvas.height = Math.round(bmp.height * scale);
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    bmp.close?.();
-    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
-    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
-  } catch { return file; }
-}
-
-async function nfAddFiles(fileList) {
-  if (!byId('nf-thumbs')) return;
-  const files = [...(fileList || [])];
-  const images = files.filter(f => /^image\/(jpeg|png|webp|gif)$/.test(f.type));
-  const err = byId('nf-images-err');
-  err.textContent = '';
-  const problems = [];
-  if (images.length < files.length) problems.push('แนบได้เฉพาะรูป JPG, PNG, WEBP หรือ GIF');
-  const room = NF_MAX_IMAGES - nfImages.length;
-  if (images.length > room) problems.push(`แนบได้สูงสุด ${NF_MAX_IMAGES} รูป${room > 0 ? ` (เพิ่มได้อีก ${room} รูป)` : ''}`);
-  for (const f of images.slice(0, Math.max(0, room))) {
-    const file = await nfShrink(f);
-    if (file.size > NF_MAX_BYTES) { problems.push(`"${f.name}" ใหญ่เกิน 5MB`); continue; }
-    nfImages.push({ file, preview: URL.createObjectURL(file) });
-    drawerDirty = true;
-  }
-  err.textContent = problems.join(' · ');
-  renderNfThumbs();
-}
-
-// ลากรูปมาวางตรงไหนก็ได้ในแผงแก้ไขประกาศ · วางรูปจากคลิปบอร์ด (Ctrl+V)
-document.addEventListener('dragover', e => {
-  if (!byId('nf-drop') || !e.dataTransfer?.types?.includes('Files')) return;
-  e.preventDefault();
-  byId('nf-drop').classList.add('drag');
-});
-document.addEventListener('dragleave', e => {
-  if (byId('nf-drop') && !e.relatedTarget) byId('nf-drop').classList.remove('drag');
-});
-document.addEventListener('drop', e => {
-  if (!byId('nf-drop') || !e.dataTransfer?.files?.length) return;
-  e.preventDefault();
-  byId('nf-drop').classList.remove('drag');
-  nfAddFiles(e.dataTransfer.files);
-});
-document.addEventListener('paste', e => {
-  if (!byId('nf-drop')) return;
-  const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
-  if (!files.length) return;
-  e.preventDefault();
-  nfAddFiles(files);
-});
-
-async function adminSaveNews(id) {
-  clearFieldErrors();
-  const title = val('nf-title');
-  if (!title) return fieldError('nf-title', 'กรุณาใส่หัวข้อ');
-
-  const form = new FormData();
-  form.append('title', title);
-  form.append('body', val('nf-body'));
-  form.append('pinned', byId('nf-pinned').checked ? '1' : '0');
-  if (id) form.append('keep_images', JSON.stringify(nfImages.filter(i => i.url).map(i => i.url)));
-  nfImages.filter(i => i.file).forEach(i => form.append('images', i.file, i.file.name));
-  if (id && newsRemovePdf) form.append('remove_pdf', '1');
-
-  await runAction(byId('nf-save'), 'กำลังบันทึก…', async () => {
-    await adminApi(id ? 'PUT' : 'POST', '/api/admin/announcements' + (id ? '/' + encodeURIComponent(id) : ''), form);
-    toast(id ? 'บันทึกประกาศแล้ว' : 'เผยแพร่ประกาศแล้ว');
-    closeDrawer(true);
-    await loadNews();
-    renderAdminNews();
-  });
-}
-
-async function adminDeleteNews(id) {
-  const n = newsItems.find(x => Number(x.id) === id);
-  if (!n) return;
-  const c = await askConfirm({
-    title: 'ลบประกาศนี้?',
-    message: `"${n.title}"${newsImages(n).length ? ' และรูปที่แนบไว้' : ''}${n.pdf_url ? ' และไฟล์ PDF ที่แนบไว้' : ''} จะถูกลบถาวร ลูกค้าจะไม่เห็นอีก`,
-    confirmText: 'ลบประกาศ', danger: true
-  });
-  if (!c.ok) return;
-  try {
-    await adminApi('DELETE', `/api/admin/announcements/${encodeURIComponent(id)}`);
-    toast('ลบประกาศแล้ว');
-    closeDrawer(true);
-    await loadNews();
-    renderAdminNews();
-  } catch (e) {
-    toast(e.message, 'error');
   }
 }
 

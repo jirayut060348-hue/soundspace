@@ -141,8 +141,6 @@ a.btn-primary, a.btn-ghost { text-decoration: none; }
 
 /* ==================== ขั้นตอนการจอง ==================== */
 .booking-flow { display: flex; flex-direction: column; gap: 16px; padding-top: 24px; }
-.booking-flow #news-strip:empty { display: none; }
-.booking-flow .news-strip { margin-bottom: 0; }
 .step-card { background: #fff; border: 1px solid #e8e8e8; border-radius: 16px; padding: 18px 20px 20px; scroll-margin-top: 76px; }
 .step-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .container .step-head h2 { margin: 0; font-size: 17px; }
@@ -283,125 +281,10 @@ body.has-checkout[data-page=home] { padding-bottom: 92px; }
 .checkout-bar .btn-primary { padding: 12px 26px; font-size: 15px; font-weight: 600; }
 @keyframes bar-in { from { transform: translateY(100%); } to { transform: none; } }
 
-/* ==================== NEWS (ประชาสัมพันธ์) ==================== */
-.news-strip {
-  display: flex; align-items: center; gap: 14px;
-  background: #fff; border: 1px solid #e8e8e8; border-left: 4px solid #7F77DD;
-  border-radius: 12px; padding: 12px 16px; margin-bottom: 24px; cursor: pointer;
-  transition: border-color 0.15s, transform 0.1s;
-}
-.news-strip:hover { border-color: #AFA9EC; border-left-color: #534AB7; transform: translateY(-1px); }
-.news-strip-icon { font-size: 22px; flex: none; }
-.news-strip-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.news-strip-text b {
-  font-size: 15px; color: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.news-strip-text span { font-size: 12px; color: #6b6b6b; }
-.news-strip:hover { text-decoration: none; }
-.news-strip-cta { flex: none; font-size: 13px; font-weight: 600; color: #5F56C9; }
-
-button.news-strip { width: 100%; font: inherit; text-align: left; }
-.news-strip.empty { border-left-color: #c9c6ee; border-style: dashed; border-left-style: solid; }
-.news-strip .news-tag.new { flex: none; }
-
-/* ---- ป๊อปอัปประกาศบนหน้าหลัก ---- */
-.modal.news-modal {
-  max-width: 560px; width: 100%; padding: 0; text-align: left; margin: auto;
-  display: flex; flex-direction: column; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
-  overflow: hidden; animation: paid-pop 0.25s ease-out;
-}
-.news-modal-head {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-  padding: 18px 18px 14px 22px; flex: none;
-  background: linear-gradient(135deg, #7F77DD 0%, #534AB7 100%); color: #fff;
-}
-.np-kicker { font-size: 12px; opacity: 0.9; }
-.modal .news-modal-head h3 { font-size: 19px; margin: 2px 0 0; color: #fff; }
-.news-modal-head .icon-btn { color: #fff; background: rgba(255,255,255,0.15); flex: none; }
-.news-modal-head .icon-btn:hover { background: rgba(255,255,255,0.28); }
-.np-admin {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none;
-  background: #FFF8E6; border-bottom: 1px solid #F3E2B3; padding: 10px 18px 10px 22px;
-  font-size: 12.5px; color: #6b5310;
-}
-.modal .np-admin .btn-primary { width: auto; margin: 0; flex: none; white-space: nowrap; }
-.news-modal-body { flex: 1; overflow-y: auto; padding: 16px 18px 4px; background: #F7F7FA; overscroll-behavior: contain; }
-.news-modal-body .news-card { margin-bottom: 12px; }
-.modal .news-modal-body .news-card h3 { font-size: 16px; margin-bottom: 6px; }
-.modal .news-modal-body p.news-body { color: #444; margin: 0; }
-.news-modal-body .empty-state { padding: 28px 10px; }
-.np-item-admin {
-  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-  margin-top: 12px; padding-top: 10px; border-top: 1px dashed #e2e0ef;
-}
-.np-pin { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #555; margin-right: auto; cursor: pointer; }
-.news-modal-foot { flex: none; padding: 12px 18px 16px; background: #fff; border-top: 1px solid #eee; }
-.modal .news-modal-foot .btn-primary { margin: 0; padding: 12px; font-size: 15px; font-weight: 600; }
-
-.news-card {
-  background: #fff; border: 1px solid #e8e8e8; border-radius: 14px;
-  padding: 18px 20px; margin-bottom: 14px;
-}
-.news-card.pinned { border-color: #AFA9EC; background: #FBFAFF; }
-.news-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #6b6b6b; margin-bottom: 6px; }
+/* ป้ายเล็ก (เช่น "ใหม่" บนการ์ดการจองที่มีแจ้งเตือน) */
 .news-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
-.news-tag.pin { background: #EEEDFE; color: #3C3489; }
-.news-tag.new { background: #E1F5EE; color: #085041; }
-.news-card h3 { font-size: 17px; font-weight: 600; line-height: 1.4; margin-bottom: 6px; }
-.news-body { font-size: 14px; color: #444; white-space: pre-line; line-height: 1.75; }
-
-.news-pdf {
-  display: flex; align-items: center; gap: 12px; margin-top: 14px;
-  border: 1px solid #e8e8e8; border-radius: 10px; padding: 10px 14px; color: #333;
-  transition: border-color 0.15s, background 0.15s;
-}
-.news-pdf:hover { border-color: #7F77DD; background: #F7F6FE; text-decoration: none; }
-.news-pdf-icon {
-  flex: none; background: #D85A30; color: #fff; font-size: 11px; font-weight: 700;
-  border-radius: 6px; padding: 6px 7px; letter-spacing: 0.5px;
-}
-.news-pdf-name { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.news-pdf-open { flex: none; font-size: 13px; font-weight: 600; color: #5F56C9; }
 
 .cell-sub { font-size: 12px; color: #777; }
-
-/* ---- หน้าอ่านเอกสาร PDF ---- */
-.doc-page { max-width: 1000px; padding-top: 18px; }
-.doc-back {
-  background: none; border: none; padding: 4px 0; margin-bottom: 10px;
-  font-size: 14px; font-family: inherit; color: #5F56C9; cursor: pointer; display: inline-block;
-}
-.doc-back:hover { text-decoration: underline; }
-.doc-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 14px; }
-.doc-title { min-width: 0; flex: 1 1 320px; }
-.container .doc-title h2 { font-size: 20px; line-height: 1.4; margin-bottom: 6px; }
-.doc-title p { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #777; margin: 0; }
-.doc-title p span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.doc-actions { display: flex; gap: 8px; flex: none; }
-.doc-actions a, .doc-fallback a { display: inline-block; text-decoration: none; }
-.doc-actions a:hover, .doc-fallback a:hover { text-decoration: none; }
-.doc-frame-wrap {
-  background: #fff; border: 1px solid #e4e2ee; border-radius: 12px; overflow: hidden;
-  height: calc(100vh - 210px); min-height: 480px;
-}
-#doc-frame { width: 100%; height: 100%; border: 0; display: block; background: #525659; }
-.doc-fallback { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px 20px; }
-.doc-fallback-icon { font-size: 44px; margin-bottom: 10px; }
-.doc-fallback p { font-size: 14px; color: #666; line-height: 1.7; margin-bottom: 16px; }
-
-@media (max-width: 640px) {
-  .news-strip-cta { display: none; }
-  .news-card { padding: 16px; }
-  /* มือถือ: ป๊อปอัปเลื่อนขึ้นจากด้านล่าง เต็มความกว้าง */
-  #news-popup { padding: 0; align-items: flex-end; }
-  .modal.news-modal { border-radius: 18px 18px 0 0; max-height: 88vh; max-height: 88dvh; margin: 0; }
-  .news-modal-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
-  .np-admin { flex-direction: column; align-items: stretch; }
-  .modal .np-admin .btn-primary { width: 100%; }
-  .doc-actions { width: 100%; }
-  .doc-actions a { flex: 1; text-align: center; padding: 10px 12px; }
-  .doc-frame-wrap { height: calc(100vh - 260px); min-height: 380px; }
-}
 
 /* ==================== AUTH ==================== */
 .auth-card {
@@ -652,8 +535,6 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .role-badge { font-size: 12px; padding: 3px 10px; border-radius: 20px; background: #f0f0f3; color: #555; }
 .role-badge.admin { background: #EEEDFE; color: #3C3489; font-weight: 600; }
 .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 420px; }
-.pdf-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-.pdf-link .news-pdf-icon { padding: 3px 5px; font-size: 10px; }
 
 .empty-state { text-align: center; padding: 36px 16px; color: #6b6b6b; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .empty-state b { color: #333; font-size: 15px; font-weight: 600; }
@@ -745,47 +626,6 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .segmented label + label span { border-left: 1px solid #d6d5de; }
 .segmented input:checked + span { background: #3C3489; color: #fff; }
 .segmented input:focus-visible + span { outline: 2px solid #5F56C9; outline-offset: -3px; }
-.file-current { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; background: #f7f6fd; border-radius: 10px; padding: 8px 12px; }
-
-/* ---- ช่องลากรูปมาวาง (ฟอร์มประกาศ) ---- */
-.img-drop {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  min-height: 130px; padding: 18px 14px; text-align: center;
-  border: 2px dashed #CFCBF2; border-radius: 14px; background: #FAFAFF;
-  color: #555; font-size: 13px; cursor: pointer; transition: border-color .15s, background .15s;
-}
-.img-drop b { font-size: 15px; color: #3C3489; }
-.img-drop u { color: #5F56C9; text-underline-offset: 2px; }
-.img-drop-icon { font-size: 30px; line-height: 1; margin-bottom: 4px; }
-.img-drop:hover, .img-drop:focus-visible { border-color: #8F87E0; background: #F4F3FD; outline: none; }
-.img-drop.drag { border-color: #5F56C9; background: #EEEDFE; border-style: solid; }
-.img-drop.full { min-height: 0; padding: 10px; opacity: .65; }
-.img-drop.full .img-drop-icon, .img-drop.full span { display: none; }
-.img-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
-.img-thumbs:empty { display: none; }
-.img-thumb { position: relative; margin: 0; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #f0f0f3; border: 1px solid #e8e8e8; }
-.img-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.img-thumb-del {
-  position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%;
-  border: none; background: rgba(20, 20, 30, .7); color: #fff; font-size: 13px; cursor: pointer; line-height: 1;
-}
-.img-thumb-del:hover, .img-thumb-del:focus-visible { background: #B4401A; }
-.img-thumb-tag { position: absolute; left: 4px; bottom: 4px; background: rgba(255,255,255,.9); color: #3C3489; font-size: 11px; font-weight: 600; border-radius: 6px; padding: 1px 6px; }
-
-/* ---- รูปในประกาศ (ป๊อปอัปหน้าหลัก) ---- */
-.news-imgs { display: grid; gap: 6px; margin-top: 10px; border-radius: 12px; overflow: hidden; }
-.news-imgs.grid { grid-template-columns: 1fr 1fr; }
-.news-img { display: block; background: #f0f0f3; }
-.news-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.news-imgs.one .news-img img { height: auto; max-height: 420px; object-fit: contain; }
-.news-imgs.grid .news-img { aspect-ratio: 4 / 3; }
-.news-imgs.lead .news-img:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 9; }
-.news-img:hover img { opacity: .92; }
-
-/* รูปย่อในตารางประกาศของแอดมิน */
-.img-cell { position: relative; display: inline-block; width: 52px; height: 40px; border-radius: 6px; overflow: hidden; vertical-align: middle; margin-right: 6px; }
-.img-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.img-cell span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20,20,30,.5); color: #fff; font-size: 12px; font-weight: 700; }
 .pw-row { display: flex; gap: 8px; margin: 8px 0 6px; }
 .pw-row .field { flex: 1; min-width: 0; }
 .pw-result {
@@ -1172,73 +1012,3 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .dropdown .notif-head .link-btn { display: inline; width: auto; padding: 4px 6px; color: #5F56C9; font-size: 13px; white-space: nowrap; }
 .dropdown .notif-item { display: flex; padding: 12px 14px; border-radius: 0; }
 
-/* ==================== ป๊อปอัปโปสเตอร์ (ประกาศแบบรูปเต็ม) ==================== */
-.poster-overlay {
-  position: fixed; inset: 0; z-index: 995;
-  display: flex; align-items: center; justify-content: center;
-  padding: 20px 16px;
-  background: rgba(8, 8, 14, 0.82);
-  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
-  opacity: 0; transition: opacity .25s ease;
-}
-.poster-overlay[hidden] { display: none; }
-.poster-overlay.open { opacity: 1; }
-.poster {
-  display: flex; flex-direction: column; align-items: center; gap: 14px;
-  max-width: 100%; max-height: 100%;
-  transform: scale(.96); transition: transform .25s ease;
-}
-.poster-overlay.open .poster { transform: none; }
-.poster-stage { position: relative; display: flex; align-items: center; justify-content: center; }
-#poster-img {
-  display: block;
-  max-width: min(92vw, 760px);
-  max-height: calc(100dvh - 150px);
-  width: auto; height: auto;
-  border-radius: 6px;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
-  background: #222;
-  user-select: none; -webkit-user-drag: none;
-}
-.poster-close {
-  position: absolute; top: -14px; right: -14px; z-index: 2;
-  width: 40px; height: 40px; border-radius: 50%;
-  border: 2px solid rgba(255,255,255,.9); background: #1b1b24; color: #fff;
-  font-size: 17px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.4);
-}
-.poster-close:hover, .poster-close:focus-visible { background: #B4401A; outline: none; }
-.poster-nav {
-  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
-  width: 44px; height: 44px; border-radius: 50%; border: none;
-  background: rgba(255,255,255,.16); color: #fff; font-size: 28px; line-height: 1; cursor: pointer;
-}
-.poster-nav.prev { left: -58px; }
-.poster-nav.next { right: -58px; }
-.poster-nav:hover, .poster-nav:focus-visible { background: rgba(255,255,255,.32); outline: none; }
-.poster-overlay.single .poster-nav, .poster-overlay.single .poster-dots { display: none; }
-.poster-bar { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; text-align: center; max-width: min(92vw, 760px); }
-.poster-dots { display: flex; gap: 7px; }
-.poster-dots:empty { display: none; }
-.poster-dot { width: 8px; height: 8px; padding: 0; border-radius: 50%; border: none; background: rgba(255,255,255,.4); cursor: pointer; transition: width .2s, background .2s; }
-.poster-dot.on { width: 22px; border-radius: 4px; background: #fff; }
-.poster-caption { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.92); margin: 0; }
-.poster-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.poster-btn {
-  font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
-  padding: 9px 22px; border-radius: 999px; border: 1px solid #fff; background: #fff; color: #1b1b24;
-}
-.poster-btn.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.55); }
-.poster-btn:hover, .poster-btn:focus-visible { outline: 2px solid rgba(255,255,255,.6); outline-offset: 2px; }
-@media (max-width: 860px) {
-  .poster-nav.prev { left: 8px; }
-  .poster-nav.next { right: 8px; }
-  .poster-nav { background: rgba(0,0,0,.45); }
-}
-@media (max-width: 640px) {
-  .poster-overlay { padding: 18px 10px; }
-  #poster-img { max-width: 94vw; max-height: calc(100dvh - 170px); }
-  .poster-close { top: -12px; right: -6px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .poster-overlay, .poster { transition: none; }
-}
