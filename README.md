@@ -15,7 +15,7 @@ soundspace/
 ├── config/
 │   ├── db.js              ← เชื่อมต่อ MySQL
 │   ├── fileStore.js       ← เก็บไฟล์อัปโหลด (ฐานข้อมูล + สำเนาในโฟลเดอร์ uploads/)
-│   ├── pdfUpload.js       ← รับไฟล์ PDF ประกาศ
+│   ├── announceUpload.js  ← รับรูปภาพของประกาศ (ลากวางได้ สูงสุด 6 รูป)
 │   ├── telegram.js        ← แจ้งเตือนแอดมินทาง Telegram
 │   ├── schema.sql         ← สร้าง Database (รันซ้ำได้)
 │   ├── migrate.js         ← ปรับฐานข้อมูลเดิมอัตโนมัติตอนเปิดเซิร์ฟเวอร์

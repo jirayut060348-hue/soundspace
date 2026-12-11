@@ -430,6 +430,22 @@ function safePdfUrl(url) {
   return /^\/uploads\/announcements\/[\w.-]+\.pdf$/.test(url || '') ? url : null;
 }
 
+// รูปของประกาศ — อนุญาตเฉพาะรูปในโฟลเดอร์ /uploads/announcements/ ของเว็บเราเอง
+const newsImages = n => (Array.isArray(n?.images) ? n.images : [])
+  .filter(u => /^\/uploads\/announcements\/img-[\w-]+\.(jpg|png|webp|gif)$/.test(u));
+
+function newsGallery(n) {
+  const imgs = newsImages(n);
+  if (!imgs.length) return '';
+  return `
+    <div class="news-imgs ${imgs.length === 1 ? 'one' : imgs.length % 2 ? 'grid lead' : 'grid'}">
+      ${imgs.map((u, i) => `
+        <a href="${esc(u)}" target="_blank" rel="noopener" class="news-img" aria-label="ดูรูปที่ ${i + 1} ขนาดเต็ม">
+          <img src="${esc(u)}" alt="รูปประกอบ ${i + 1} — ${esc(n.title)}" loading="lazy" />
+        </a>`).join('')}
+    </div>`;
+}
+
 // "เมื่อสักครู่ / 3 ชั่วโมงที่แล้ว / เมื่อวาน / 12 พ.ย. 69" — อ่านง่ายกว่าวันที่เต็ม
 function timeAgo(dt) {
   const d = new Date(dt);
@@ -566,6 +582,7 @@ function renderNewsPopup() {
       </div>
       <h3>${esc(n.title)}</h3>
       ${n.body ? `<p class="news-body">${esc(n.body)}</p>` : ''}
+      ${newsGallery(n)}
       ${pdfButton(n)}
       ${admin ? `
         <div class="np-item-admin">
@@ -608,7 +625,7 @@ function renderNewsStrip() {
       <span class="news-strip-icon" aria-hidden="true">📢</span>
       <span class="news-strip-text">
         <b>${esc(top.title)}</b>
-        <span>${esc(timeAgo(top.created_at))}${top.pdf_url ? ' · มีเอกสารแนบ' : ''}${newsItems.length > 1 ? ` · ประกาศทั้งหมด ${newsItems.length} เรื่อง` : ''}</span>
+        <span>${esc(timeAgo(top.created_at))}${newsImages(top).length ? ` · มีรูป ${newsImages(top).length} รูป` : top.pdf_url ? ' · มีเอกสารแนบ' : ''}${newsItems.length > 1 ? ` · ประกาศทั้งหมด ${newsItems.length} เรื่อง` : ''}</span>
       </span>
       ${unseen ? '<span class="news-tag new">ใหม่</span>' : ''}
       <span class="news-strip-cta">${isAdminUser() ? 'ดู / แก้ไข ›' : 'อ่านต่อ ›'}</span>
@@ -2417,15 +2434,19 @@ function renderAdminNews() {
   const el = byId('admin-news');
   el.innerHTML = newsItems.length ? `
     <table class="admin-table data-table">
-      <thead><tr><th>ประกาศ</th><th>ไฟล์แนบ</th><th>ปักหมุด</th><th>เผยแพร่เมื่อ</th><th><span class="sr-only">จัดการ</span></th></tr></thead>
+      <thead><tr><th>ประกาศ</th><th>รูป / ไฟล์</th><th>ปักหมุด</th><th>เผยแพร่เมื่อ</th><th><span class="sr-only">จัดการ</span></th></tr></thead>
       <tbody>
         ${newsItems.map(n => {
-          const id = Number(n.id), pdf = safePdfUrl(n.pdf_url);
+          const id = Number(n.id), pdf = safePdfUrl(n.pdf_url), imgs = newsImages(n);
           return `
           <tr class="click-row" tabindex="0" onclick="openNewsDrawer(${id})"
               onkeydown="if(event.key==='Enter' && event.target===this) openNewsDrawer(${id})">
             <td data-label="ประกาศ"><b>${esc(n.title)}</b>${n.body ? `<div class="cell-sub clamp">${esc(n.body)}</div>` : ''}</td>
-            <td data-label="ไฟล์แนบ" onclick="event.stopPropagation()">${pdf ? `<a href="${esc(pdf)}" target="_blank" rel="noopener" class="pdf-link"><span class="news-pdf-icon">PDF</span> ${esc(n.pdf_name || 'เปิดไฟล์')}</a>` : '<span class="muted">—</span>'}</td>
+            <td data-label="รูป / ไฟล์" onclick="event.stopPropagation()">
+              ${imgs.length ? `<a href="${esc(imgs[0])}" target="_blank" rel="noopener" class="img-cell"><img src="${esc(imgs[0])}" alt="" loading="lazy" />${imgs.length > 1 ? `<span>+${imgs.length - 1}</span>` : ''}</a>` : ''}
+              ${pdf ? `<a href="${esc(pdf)}" target="_blank" rel="noopener" class="pdf-link"><span class="news-pdf-icon">PDF</span> ${esc(n.pdf_name || 'เปิดไฟล์')}</a>` : ''}
+              ${!imgs.length && !pdf ? '<span class="muted">—</span>' : ''}
+            </td>
             <td data-label="ปักหมุด" onclick="event.stopPropagation()">
               <label class="switch small"><input type="checkbox" ${n.pinned ? 'checked' : ''} onchange="toggleNewsPin(${id}, this)" aria-label="ปักหมุด ${esc(n.title)}" /><span class="slider" aria-hidden="true"></span></label>
             </td>
@@ -2474,6 +2495,7 @@ function renderCurrentPdf(n) {
   box.innerHTML = pdf ? `
     <span class="news-pdf-icon">PDF</span>
     <a href="${esc(pdf)}" target="_blank" rel="noopener">${esc(n.pdf_name || 'เอกสาร.pdf')}</a>
+    <span class="muted">(ไฟล์แนบเดิม)</span>
     <button type="button" class="btn-ghost btn-sm danger-text" onclick="newsRemovePdf = true; drawerDirty = true; renderCurrentPdf(null)">เอาไฟล์ออก</button>` : '';
 }
 
@@ -2489,11 +2511,18 @@ function openNewsDrawer(id = null) {
         <span class="form-hint"><span class="counter" data-for="nf-body"></span></span>
       </label>
       <div class="form-field">
-        <span class="form-label">ไฟล์ PDF แนบ</span>
+        <span class="form-label">รูปภาพ</span>
+        <div class="img-drop" id="nf-drop" tabindex="0" role="button" aria-describedby="nf-images-hint nf-images-err"
+             onclick="byId('nf-images').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();byId('nf-images').click()}">
+          <span class="img-drop-icon" aria-hidden="true">🖼️</span>
+          <b>ลากรูปมาวางที่นี่</b>
+          <span>หรือ <u>คลิกเพื่อเลือกรูป</u> · กด Ctrl+V วางรูปที่คัดลอกไว้ก็ได้</span>
+        </div>
+        <input type="file" id="nf-images" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onchange="nfAddFiles(this.files); this.value = ''" />
+        <div class="img-thumbs" id="nf-thumbs"></div>
+        <span class="form-hint" id="nf-images-hint">ไม่บังคับ · สูงสุด ${NF_MAX_IMAGES} รูป · JPG, PNG, WEBP, GIF · รูปใหญ่จะย่อให้อัตโนมัติ</span>
+        <span class="form-error-inline" id="nf-images-err" role="alert"></span>
         <div class="file-current" id="nf-current-pdf" hidden></div>
-        <input type="file" id="nf-pdf" class="field" accept="application/pdf,.pdf" aria-describedby="nf-pdf-hint nf-pdf-err" />
-        <span class="form-hint" id="nf-pdf-hint">ไม่บังคับ · ไม่เกิน 10MB${n?.pdf_url ? ' · เลือกไฟล์ใหม่ = แทนที่ไฟล์เดิม' : ''}</span>
-        <span class="form-error-inline" id="nf-pdf-err" role="alert"></span>
       </div>
       <label class="check-row"><input type="checkbox" id="nf-pinned" ${n?.pinned ? 'checked' : ''} /> 📌 ปักหมุดไว้บนสุด (แสดงเป็นแถบบนหน้าหลัก)</label>
       <button type="submit" hidden></button>
@@ -2503,23 +2532,116 @@ function openNewsDrawer(id = null) {
     <button class="btn-secondary" onclick="closeDrawer()">ยกเลิก</button>
     <button class="btn-primary" id="nf-save" onclick="adminSaveNews(${n ? Number(n.id) : 'null'})">${n ? 'บันทึก' : 'เผยแพร่'}</button>`);
   renderCurrentPdf(n);
+  nfSetImages(n ? newsImages(n).map(url => ({ url })) : []);
   updateCounters();
 }
 
+// ---------- รูปภาพในฟอร์มประกาศ: ลากวาง / คลิกเลือก / Ctrl+V ----------
+const NF_MAX_IMAGES = 6;
+const NF_MAX_BYTES  = 5 * 1024 * 1024;
+let nfImages = [];   // [{ url } = รูปเดิม | { file, preview } = รูปใหม่]
+
+function nfSetImages(list) {
+  nfImages.forEach(i => i.preview && URL.revokeObjectURL(i.preview));
+  nfImages = list;
+  renderNfThumbs();
+}
+
+function renderNfThumbs() {
+  const box = byId('nf-thumbs');
+  if (!box) return;
+  box.innerHTML = nfImages.map((img, i) => `
+    <figure class="img-thumb">
+      <img src="${esc(img.url || img.preview)}" alt="รูปที่ ${i + 1}" />
+      <button type="button" class="img-thumb-del" onclick="nfRemoveImage(${i})" aria-label="เอารูปที่ ${i + 1} ออก">✕</button>
+      ${i === 0 && nfImages.length > 1 ? '<span class="img-thumb-tag">รูปแรก</span>' : ''}
+    </figure>`).join('');
+  const full = nfImages.length >= NF_MAX_IMAGES;
+  byId('nf-drop').classList.toggle('full', full);
+  byId('nf-drop').querySelector('b').textContent = full ? `ครบ ${NF_MAX_IMAGES} รูปแล้ว` : nfImages.length ? 'ลากรูปมาเพิ่มได้อีก' : 'ลากรูปมาวางที่นี่';
+}
+
+function nfRemoveImage(i) {
+  const [img] = nfImages.splice(i, 1);
+  if (img?.preview) URL.revokeObjectURL(img.preview);
+  drawerDirty = true;
+  renderNfThumbs();
+}
+
+// รูปใหญ่ (เช่น ถ่ายจากมือถือ) → ย่อด้านยาวเหลือ 1920px ก่อนอัปโหลด เร็วขึ้นและไม่ติดลิมิต 5MB
+async function nfShrink(file) {
+  if (file.type === 'image/gif' || file.size < 1.5 * 1024 * 1024) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close?.();
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
+    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+  } catch { return file; }
+}
+
+async function nfAddFiles(fileList) {
+  if (!byId('nf-thumbs')) return;
+  const files = [...(fileList || [])];
+  const images = files.filter(f => /^image\/(jpeg|png|webp|gif)$/.test(f.type));
+  const err = byId('nf-images-err');
+  err.textContent = '';
+  const problems = [];
+  if (images.length < files.length) problems.push('แนบได้เฉพาะรูป JPG, PNG, WEBP หรือ GIF');
+  const room = NF_MAX_IMAGES - nfImages.length;
+  if (images.length > room) problems.push(`แนบได้สูงสุด ${NF_MAX_IMAGES} รูป${room > 0 ? ` (เพิ่มได้อีก ${room} รูป)` : ''}`);
+  for (const f of images.slice(0, Math.max(0, room))) {
+    const file = await nfShrink(f);
+    if (file.size > NF_MAX_BYTES) { problems.push(`"${f.name}" ใหญ่เกิน 5MB`); continue; }
+    nfImages.push({ file, preview: URL.createObjectURL(file) });
+    drawerDirty = true;
+  }
+  err.textContent = problems.join(' · ');
+  renderNfThumbs();
+}
+
+// ลากรูปมาวางตรงไหนก็ได้ในแผงแก้ไขประกาศ · วางรูปจากคลิปบอร์ด (Ctrl+V)
+document.addEventListener('dragover', e => {
+  if (!byId('nf-drop') || !e.dataTransfer?.types?.includes('Files')) return;
+  e.preventDefault();
+  byId('nf-drop').classList.add('drag');
+});
+document.addEventListener('dragleave', e => {
+  if (byId('nf-drop') && !e.relatedTarget) byId('nf-drop').classList.remove('drag');
+});
+document.addEventListener('drop', e => {
+  if (!byId('nf-drop') || !e.dataTransfer?.files?.length) return;
+  e.preventDefault();
+  byId('nf-drop').classList.remove('drag');
+  nfAddFiles(e.dataTransfer.files);
+});
+document.addEventListener('paste', e => {
+  if (!byId('nf-drop')) return;
+  const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+  if (!files.length) return;
+  e.preventDefault();
+  nfAddFiles(files);
+});
+
 async function adminSaveNews(id) {
   clearFieldErrors();
-  const file = byId('nf-pdf').files[0];
   const title = val('nf-title');
   if (!title) return fieldError('nf-title', 'กรุณาใส่หัวข้อ');
-  if (file && !/\.pdf$/i.test(file.name)) return fieldError('nf-pdf', 'แนบได้เฉพาะไฟล์ PDF');
-  if (file && file.size > 10 * 1024 * 1024) return fieldError('nf-pdf', 'ไฟล์ใหญ่เกิน 10MB');
 
   const form = new FormData();
   form.append('title', title);
   form.append('body', val('nf-body'));
   form.append('pinned', byId('nf-pinned').checked ? '1' : '0');
-  if (file) form.append('pdf', file);
-  if (id && newsRemovePdf && !file) form.append('remove_pdf', '1');
+  if (id) form.append('keep_images', JSON.stringify(nfImages.filter(i => i.url).map(i => i.url)));
+  nfImages.filter(i => i.file).forEach(i => form.append('images', i.file, i.file.name));
+  if (id && newsRemovePdf) form.append('remove_pdf', '1');
 
   await runAction(byId('nf-save'), 'กำลังบันทึก…', async () => {
     await adminApi(id ? 'PUT' : 'POST', '/api/admin/announcements' + (id ? '/' + encodeURIComponent(id) : ''), form);
@@ -2535,7 +2657,7 @@ async function adminDeleteNews(id) {
   if (!n) return;
   const c = await askConfirm({
     title: 'ลบประกาศนี้?',
-    message: `"${n.title}"${n.pdf_url ? ' และไฟล์ PDF ที่แนบไว้' : ''} จะถูกลบถาวร ลูกค้าจะไม่เห็นอีก`,
+    message: `"${n.title}"${newsImages(n).length ? ' และรูปที่แนบไว้' : ''}${n.pdf_url ? ' และไฟล์ PDF ที่แนบไว้' : ''} จะถูกลบถาวร ลูกค้าจะไม่เห็นอีก`,
     confirmText: 'ลบประกาศ', danger: true
   });
   if (!c.ok) return;

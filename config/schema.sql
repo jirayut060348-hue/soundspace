@@ -56,12 +56,13 @@ CREATE TABLE IF NOT EXISTS bookings (
   INDEX idx_status_created (status, created_at)      -- งานยกเลิกอัตโนมัติเมื่อไม่ส่งสลิป
 );
 
--- ตารางข่าวประชาสัมพันธ์ (แนบ PDF ได้ 1 ไฟล์ต่อประกาศ)
+-- ตารางข่าวประชาสัมพันธ์ (แนบรูปได้สูงสุด 6 รูปต่อประกาศ)
 CREATE TABLE IF NOT EXISTS announcements (
   id          INT AUTO_INCREMENT PRIMARY KEY,
   title       VARCHAR(150) NOT NULL,
   body        TEXT,
-  pdf_url     VARCHAR(255),          -- /uploads/announcements/doc-xxxx.pdf
+  images      TEXT,                  -- JSON: ["/uploads/announcements/img-xxxx.jpg", ...]
+  pdf_url     VARCHAR(255),          -- ประกาศรุ่นเก่าที่แนบ PDF (แนบใหม่ไม่ได้แล้ว แต่ยังเปิดอ่านได้)
   pdf_name    VARCHAR(255),          -- ชื่อไฟล์เดิมที่แอดมินอัปโหลด (ไว้แสดงผล)
   pinned      TINYINT(1) NOT NULL DEFAULT 0,
   created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,

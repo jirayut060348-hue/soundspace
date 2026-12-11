@@ -75,6 +75,12 @@ async function migrate() {
     console.log('Migration: added notifications.email_status');
   }
 
+  // รูปภาพของประกาศ (แทนการแนบ PDF)
+  if (!(await columnExists('announcements', 'images'))) {
+    await db.query('ALTER TABLE announcements ADD COLUMN images TEXT NULL AFTER body');
+    console.log('Migration: added announcements.images');
+  }
+
   // index ช่วยให้คิวรีที่เรียกบ่อยไม่ต้องไล่อ่านทั้งตารางเมื่อการจองเยอะขึ้น
   const bookingIndexes = {
     idx_room_date:      '(room_id, booking_date)',   // เช็กเวลาว่าง / กันจองซ้อน
