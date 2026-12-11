@@ -2,11 +2,16 @@ node_modules/
 .env
 .env.backup-*
 .env.cloud
-public/uploads/*
-!public/uploads/.gitkeep
+
+# สำเนาไฟล์อัปโหลด (สลิป / PDF ประกาศ) — ไม่ขึ้น GitHub เก็บเฉพาะโครงโฟลเดอร์
+uploads/**
+!uploads/**/
+!uploads/**/.gitkeep
+public/uploads/
 
 # เอกสารรายงาน/สไลด์ ไม่ต้องขึ้น GitHub (มีข้อมูลส่วนตัว และ Render ไม่ได้ใช้)
 *.docx
 *.pdf
 *.pptx
 .vscode/
+docs/

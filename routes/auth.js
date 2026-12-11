@@ -25,11 +25,26 @@ function authMiddleware(req, res, next) {
   }
 }
 
+// รูปแบบอีเมลพื้นฐาน: ชื่อ@โดเมน.นามสกุล ไม่มีช่องว่าง
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// hash สำหรับเทียบเมื่อไม่พบอีเมล — ให้ใช้เวลาตอบเท่ากับกรณีรหัสผิด จะได้เดาไม่ได้ว่าอีเมลไหนมีบัญชี
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 10);
+const BAD_LOGIN  = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+
 // POST /api/auth/register
 router.post('/register', async (req, res) => {
-  const { name, email, password, phone } = req.body;
+  const { password, phone } = req.body;
+  const name  = typeof req.body.name  === 'string' ? req.body.name.trim()  : req.body.name;
+  const email = typeof req.body.email === 'string' ? req.body.email.trim() : req.body.email;
   if (!name || !email || !password || [name, email, password].some(v => typeof v !== 'string'))
     return res.status(400).json({ message: 'กรุณากรอกข้อมูลให้ครบ' });
+  if (email.length > 100 || !EMAIL_RE.test(email))
+    return res.status(400).json({ message: 'รูปแบบอีเมลไม่ถูกต้อง' });
+  if (name.length > 100)
+    return res.status(400).json({ message: 'ชื่อยาวเกิน 100 ตัวอักษร' });
+  if (typeof phone === 'string' && phone.length > 20)
+    return res.status(400).json({ message: 'เบอร์โทรยาวเกิน 20 ตัวอักษร' });
   if (password.length < 6)
     return res.status(400).json({ message: 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร' });
 
@@ -63,11 +78,9 @@ router.post('/login', loginLimiter, async (req, res) => {
 
   try {
     const [rows] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
-    if (!rows.length) return res.status(401).json({ message: 'ไม่พบบัญชีผู้ใช้นี้' });
-
-    const user = rows[0];
-    const match = await bcrypt.compare(password, user.password);
-    if (!match) return res.status(401).json({ message: 'รหัสผ่านไม่ถูกต้อง' });
+    const user  = rows[0];
+    const match = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
+    if (!user || !match) return res.status(401).json({ message: BAD_LOGIN });
 
     const token = jwt.sign(
       { id: user.id, name: user.name, email: user.email, role: user.role },
@@ -93,10 +106,8 @@ router.post('/change-password', loginLimiter, async (req, res) => {
 
   try {
     const [rows] = await db.query('SELECT id, password FROM users WHERE email = ?', [email]);
-    if (!rows.length) return res.status(401).json({ message: 'ไม่พบบัญชีผู้ใช้นี้' });
-
-    const match = await bcrypt.compare(old_password, rows[0].password);
-    if (!match) return res.status(401).json({ message: 'รหัสผ่านเดิมไม่ถูกต้อง' });
+    const match = await bcrypt.compare(old_password, rows.length ? rows[0].password : DUMMY_HASH);
+    if (!rows.length || !match) return res.status(401).json({ message: 'อีเมลหรือรหัสผ่านเดิมไม่ถูกต้อง' });
 
     const hashed = await bcrypt.hash(new_password, 10);
     await db.query('UPDATE users SET password = ? WHERE id = ?', [hashed, rows[0].id]);
@@ -123,3 +134,4 @@ router.get('/me', authMiddleware, async (req, res) => {
 
 module.exports = router;
 module.exports.authMiddleware = authMiddleware;
+module.exports.EMAIL_RE = EMAIL_RE;

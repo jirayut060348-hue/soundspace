@@ -147,7 +147,9 @@ router.post('/', authMiddleware, async (req, res) => {
 router.get('/my', authMiddleware, async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT b.*, r.name AS room_name, r.price AS room_price
+      `SELECT b.*, r.name AS room_name, r.price AS room_price,
+              EXISTS (SELECT 1 FROM notifications n
+                      WHERE n.booking_id = b.id AND n.type = 'booking_cancelled') AS cancelled_by_shop
        FROM bookings b
        JOIN rooms r ON b.room_id = r.id
        WHERE b.user_id = ?
@@ -168,14 +170,27 @@ router.patch('/:id/cancel', authMiddleware, async (req, res) => {
       [req.params.id, req.user.id]
     );
     if (!rows.length) return res.status(404).json({ message: 'ไม่พบการจองนี้' });
-    if (rows[0].status === 'cancelled')
+    const b = rows[0];
+    if (b.status === 'cancelled')
       return res.status(400).json({ message: 'ยกเลิกการจองนี้ไปแล้ว' });
+    // จองที่ยืนยันแล้ว = ชำระเงินแล้ว ต้องให้ร้านดำเนินการ (เรื่องคืนเงิน) — ลูกค้ายกเลิกเองไม่ได้
+    if (b.status === 'confirmed')
+      return res.status(400).json({ message: 'การจองนี้ยืนยันแล้ว ไม่สามารถยกเลิกเองได้ กรุณาติดต่อร้าน' });
 
-    await db.query(
-      "UPDATE bookings SET status = 'cancelled' WHERE id = ?",
-      [req.params.id]
+    // ห้ามยกเลิกการจองที่ถึงเวลาเริ่มใช้ห้องแล้ว
+    const date  = String(b.booking_date).slice(0, 10);
+    const today = todayInBangkok();
+    const startH = Number(String(b.start_time).slice(0, 2));
+    if (date < today || (date === today && startH <= currentHourInBangkok()))
+      return res.status(400).json({ message: 'เลยเวลาเริ่มใช้ห้องแล้ว ไม่สามารถยกเลิกได้' });
+
+    // เงื่อนไข status = 'pending' กันกรณีแอดมินกดยืนยันพร้อมกันกับที่ลูกค้ากดยกเลิก
+    const [result] = await db.query(
+      "UPDATE bookings SET status = 'cancelled' WHERE id = ? AND user_id = ? AND status = 'pending'",
+      [req.params.id, req.user.id]
     );
-    notify(notifyCancelled, req.params.id);
+    if (!result.affectedRows)
+      return res.status(409).json({ message: 'สถานะการจองเปลี่ยนไปแล้ว กรุณารีเฟรชหน้า' });    notify(notifyCancelled, req.params.id);
     res.json({ message: 'ยกเลิกการจองสำเร็จ' });
   } catch (err) {
     serverError(res, err, 'cancel booking');
@@ -196,7 +211,7 @@ router.post('/:id/slip', authMiddleware, uploadSlip, async (req, res) => {
 
     // อัปโหลดได้เฉพาะการจองของตัวเองที่ยังรอยืนยัน (ไม่ถูกยกเลิก/หมดเวลา)
     const [rows] = await db.query(
-      'SELECT status FROM bookings WHERE id = ? AND user_id = ?',
+      'SELECT status, confirm_code FROM bookings WHERE id = ? AND user_id = ?',
       [req.params.id, req.user.id]
     );
     if (!rows.length || rows[0].status !== 'pending') {
@@ -211,7 +226,8 @@ router.post('/:id/slip', authMiddleware, uploadSlip, async (req, res) => {
     // ตั้งชื่อไฟล์เองจากชนิดไฟล์จริง (ไม่ใช้ชื่อที่ผู้ใช้ส่งมา)
     const filename = 'slip-' + Date.now() + '-' + crypto.randomInt(1e6) + SLIP_TYPES[req.file.mimetype];
     slip_url = '/uploads/' + filename;
-    await saveFile(slip_url, req.file.mimetype, req.file.buffer);
+    // สำเนาในโฟลเดอร์ uploads/slips/<เดือน>/ ตั้งชื่อขึ้นต้นด้วยรหัสการจอง ค้นหาง่าย
+    await saveFile(slip_url, req.file.mimetype, req.file.buffer, { label: rows[0].confirm_code });
 
     // ส่งสลิปใหม่ซ้ำได้ระหว่างรอยืนยัน — ลบไฟล์เก่าทิ้งไม่ให้ค้างในฐานข้อมูล
     const [[old]] = await db.query('SELECT slip_url FROM bookings WHERE id = ?', [req.params.id]);

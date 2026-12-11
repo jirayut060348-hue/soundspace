@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   status      ENUM('pending', 'confirmed', 'cancelled') DEFAULT 'pending',
   slip_url      VARCHAR(255),
   confirm_code  VARCHAR(20) UNIQUE,
+  admin_note    VARCHAR(255),                         -- เหตุผลที่แอดมินยกเลิก/ปฏิเสธ (ลูกค้าเห็น)
   created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id),
   FOREIGN KEY (room_id) REFERENCES rooms(id),
@@ -74,6 +75,22 @@ CREATE TABLE IF NOT EXISTS files (
   size        INT NOT NULL,
   data        LONGBLOB NOT NULL,
   created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- การแจ้งเตือนถึงลูกค้า (เช่น ร้านยกเลิกการจอง) — แสดงที่ไอคอนกระดิ่งในเว็บ
+CREATE TABLE IF NOT EXISTS notifications (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT NOT NULL,
+  booking_id  INT NULL,
+  type        VARCHAR(30) NOT NULL,       -- booking_cancelled
+  title       VARCHAR(150) NOT NULL,
+  body        VARCHAR(500),
+  read_at     DATETIME NULL,
+  email_status VARCHAR(10) NULL,           -- sent / failed / skipped (ยังไม่ตั้งค่า SMTP)
+  created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+  INDEX idx_user_created (user_id, created_at)
 );
 
 -- =========================================

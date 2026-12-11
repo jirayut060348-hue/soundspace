@@ -15,7 +15,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/rooms/:id/availability?date=YYYY-MM-DD — เช็กเวลาว่าง
+// GET /api/rooms/:id/availability?เช็กเวลาว่าง
 router.get('/:id/availability', async (req, res) => {
   const { id } = req.params;
   const { date } = req.query;
@@ -23,6 +23,13 @@ router.get('/:id/availability', async (req, res) => {
     return res.status(400).json({ message: 'กรุณาระบุวันที่ (date=YYYY-MM-DD)' });
 
   try {
+    const [room] = await db.query('SELECT status FROM rooms WHERE id = ?', [id]);
+    if (!room.length) return res.status(404).json({ message: 'ไม่พบห้องนี้' });
+
+    // ห้องปิดให้บริการ = ไม่มีช่วงเวลาว่าง (ตรงกับฝั่งจองที่ปฏิเสธห้องที่ปิดอยู่)
+    if (room[0].status !== 'available')
+      return res.json({ date, room_id: id, room_status: room[0].status, slots: ALL_SLOTS, available: [], taken: ALL_SLOTS });
+
     await expireStaleBookings();
 
     const [booked] = await db.query(

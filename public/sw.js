@@ -1,4 +1,4 @@
-const CACHE_NAME = 'soundspace-v5';
+﻿const CACHE_NAME = 'soundspace-v9';
 const STATIC_ASSETS = [
   '/',
   '/css/style.css',
@@ -24,7 +24,7 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// static assets ใช้ network-first (แก้โค้ดแล้วเห็นผลทันที) ใช้ cache เฉพาะตอนออฟไลน์, ส่วน API ยิงตรง network เสมอ
+// static assets เนเธเน network-first (เนเธเนเนเธเนเธ”เนเธฅเนเธงเน€เธซเนเธเธเธฅเธ—เธฑเธเธ—เธต) เนเธเน cache เน€เธเธเธฒเธฐเธ•เธญเธเธญเธญเธเนเธฅเธเน, เธชเนเธงเธ API เธขเธดเธเธ•เธฃเธ network เน€เธชเธกเธญ
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.pathname.startsWith('/api/')) return;

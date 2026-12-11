@@ -10,9 +10,10 @@
     "db:user": "node scripts/create-db-user.js",
     "db:check": "node scripts/db-check.js",
     "cloud:setup": "node scripts/cloud-setup.js",
-    "files:import":"node scripts/import-uploads.js",
-    "admin:password":"node scripts/set-admin.js",
-    "telegram:test": "node scripts/telegram-test.js"
+    "files:sync": "node scripts/sync-uploads.js",
+    "admin:password": "node scripts/set-admin.js",
+    "telegram:test": "node scripts/telegram-test.js",
+    "mail:test": "node scripts/mail-test.js"
   },
   "engines": {
     "node": ">=18"
@@ -21,12 +22,18 @@
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.6",
     "dotenv": "^16.3.1",
-    "express": "^4.22.2",
+    "express": "^4.22.3",
     "jsonwebtoken": "^9.0.2",
     "multer": "^1.4.5-lts.1",
-    "mysql2": "^3.6.0"
+    "mysql2": "^3.6.0",
+    "nodemailer": "^10.6.6"
   },
   "devDependencies": {
     "nodemon": "^3.0.1"
+  },
+  "overrides": {
+    "nodemon": {
+      "minimatch": "^11.0.12"
+    }
   }
 }

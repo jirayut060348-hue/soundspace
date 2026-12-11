@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>🎵 DD MUSIC — จองห้องซ้อมดนตรี</title>
+  <title>DD MUSIC — จองห้องซ้อมดนตรี</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#7F77DD" />
   <link rel="icon" href="icon-192.png" />
@@ -15,56 +15,120 @@
 </head>
 <body>
 
+  <a class="skip-link" href="#main">ข้ามไปเนื้อหาหลัก</a>
+
   <!-- Navbar -->
-  <nav class="navbar">
-    <div class="logo">🎵 DD MUSIC</div>
-    <div class="nav-links" id="nav-links">
-      <a href="#" onclick="showPage('home')">หน้าหลัก</a>
-      <a href="#" onclick="showPage('news')">ประชาสัมพันธ์</a>
-      <a href="#" onclick="showPage('history')" id="nav-history" style="display:none">ประวัติ</a>
-      <a href="#" onclick="showPage('admin')"   id="nav-admin"   style="display:none">Admin</a>
-      <button id="btn-logout" onclick="logout()" style="display:none">ออกจากระบบ</button>
-      <button id="btn-login"  onclick="showPage('login')">เข้าสู่ระบบ</button>
-    </div>
-  </nav>
-
-  <!-- ==================== HOME ==================== -->
-  <div id="page-home" class="page active">
-    <div class="hero">
-      <h1>จองห้องซ้อมดนตรี<br>แบบเรียลไทม์</h1>
-      <p>ตรวจสอบห้องว่าง เลือกเวลา และยืนยันได้ในไม่กี่วินาที</p>
-      <div class="search-bar">
-        <input type="date" id="searchDate" />
-        <select id="searchDur">
-          <option value="1">1 ชั่วโมง</option>
-          <option value="2">2 ชั่วโมง</option>
-          <option value="3">3 ชั่วโมง</option>
-        </select>
+  <header class="navbar">
+    <a class="logo" href="#home" aria-label="DD MUSIC หน้าหลัก">🎵 DD MUSIC</a>
+    <nav class="nav-links" id="nav-links" aria-label="เมนูหลัก">
+      <a href="#home" data-nav="home"><span class="nav-ico" aria-hidden="true">🎵</span><span>จองห้อง</span></a>
+      <a href="#news" data-nav="news"><span class="nav-ico" aria-hidden="true">📢</span><span>ประชาสัมพันธ์</span></a>
+      <a href="#history" data-nav="history" id="nav-history"><span class="nav-ico" aria-hidden="true">🗓️</span><span>การจองของฉัน</span><span class="nav-dot" id="nav-pending" hidden></span></a>
+      <a href="#admin" data-nav="admin" id="nav-admin" hidden><span class="nav-ico" aria-hidden="true">🛠️</span><span>ผู้ดูแล</span></a>
+    </nav>
+    <div class="nav-user">
+      <a href="#login" class="btn-primary btn-sm" id="btn-login">เข้าสู่ระบบ</a>
+      <div class="notif" id="notif" hidden>
+        <button class="notif-btn" id="notif-btn" aria-haspopup="true" aria-expanded="false" aria-controls="notif-panel" aria-label="การแจ้งเตือน">
+          <span aria-hidden="true">🔔</span>
+          <span class="notif-count" id="notif-count" hidden></span>
+        </button>
+        <div class="dropdown notif-panel" id="notif-panel" hidden>
+          <div class="notif-head">
+            <b>การแจ้งเตือน</b>
+            <button type="button" class="link-btn inline" id="notif-readall" hidden>อ่านแล้วทั้งหมด</button>
+          </div>
+          <div class="notif-list" id="notif-list"></div>
+        </div>
+      </div>
+      <div class="user-menu" id="user-menu" hidden>
+        <button class="user-chip" id="user-chip" aria-haspopup="true" aria-expanded="false" aria-controls="user-dropdown">
+          <span class="avatar" id="user-avatar" aria-hidden="true"></span>
+          <span class="user-chip-name" id="user-name"></span>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <div class="dropdown" id="user-dropdown" hidden>
+          <div class="dropdown-head"><b id="dd-name"></b><span id="dd-email"></span></div>
+          <a href="#history">การจองของฉัน</a>
+          <a href="#change-password">เปลี่ยนรหัสผ่าน</a>
+          <button type="button" id="btn-logout" onclick="logout()">ออกจากระบบ</button>
+        </div>
       </div>
     </div>
+  </header>
 
-    <div class="container">
+  <main id="main">
+
+  <!-- ==================== HOME: จองห้อง ==================== -->
+  <div id="page-home" class="page">
+    <section class="hero">
+      <h1>จองห้องซ้อมดนตรี<br>ง่าย ๆ ใน 3 ขั้นตอน</h1>
+      <p id="hero-hours">เลือกวัน เลือกห้อง เลือกเวลา แล้วโอนเงินแนบสลิป — ทราบผลทางหน้า "การจองของฉัน"</p>
+    </section>
+
+    <div class="container booking-flow">
       <div id="news-strip"></div>
-      <h2 id="rooms-heading">เลือกห้องซ้อม</h2>
-      <div class="rooms-grid" id="rooms-grid">
-        <p class="loading">กำลังโหลดห้อง...</p>
-      </div>
 
-      <!-- Time slots -->
-      <div id="time-section" style="display:none">
-        <h2>เลือกเวลา — <span id="selected-room-label"></span></h2>
-        <div class="time-grid" id="time-grid"></div>
-      </div>
+      <!-- ขั้นที่ 1 -->
+      <section class="step-card" aria-labelledby="step1-title">
+        <div class="step-head">
+          <span class="step-num done" aria-hidden="true">1</span>
+          <h2 id="step1-title">เลือกวันและระยะเวลา</h2>
+        </div>
+        <div class="date-strip" id="date-strip" role="group" aria-label="เลือกวัน (7 วันข้างหน้า)"></div>
+        <div class="step-fields">
+          <label class="form-field date-other">
+            <span class="form-label">หรือเลือกวันอื่น</span>
+            <input type="date" id="searchDate" class="field" />
+          </label>
+          <div class="form-field">
+            <span class="form-label" id="dur-label">ระยะเวลา</span>
+            <div class="segmented" id="dur-group" role="radiogroup" aria-labelledby="dur-label">
+              <label><input type="radio" name="dur" value="1" checked /><span>1 ชม.</span></label>
+              <label><input type="radio" name="dur" value="2" /><span>2 ชม.</span></label>
+              <label><input type="radio" name="dur" value="3" /><span>3 ชม.</span></label>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <!-- Booking summary -->
-      <div class="booking-summary" id="booking-summary" style="display:none">
-        <h3>สรุปการจอง</h3>
-        <div class="summary-row"><span>ห้อง</span>      <span id="sum-room">—</span></div>
-        <div class="summary-row"><span>วันที่</span>    <span id="sum-date">—</span></div>
-        <div class="summary-row"><span>เวลา</span>      <span id="sum-time">—</span></div>
-        <div class="summary-row"><span>ระยะเวลา</span> <span id="sum-dur">—</span></div>
-        <div class="summary-total"><span>รวม</span>    <span id="sum-total">—</span></div>
-        <button class="btn-primary" onclick="submitBooking()">✅ ยืนยันการจอง</button>
+      <!-- ขั้นที่ 2 -->
+      <section class="step-card" aria-labelledby="step2-title">
+        <div class="step-head">
+          <span class="step-num" id="step2-num" aria-hidden="true">2</span>
+          <h2 id="step2-title">เลือกห้อง</h2>
+          <span class="step-sub" id="rooms-date-label"></span>
+        </div>
+        <div class="rooms-grid" id="rooms-grid" role="radiogroup" aria-labelledby="step2-title">
+          <p class="loading">กำลังโหลดห้อง…</p>
+        </div>
+      </section>
+
+      <!-- ขั้นที่ 3 -->
+      <section class="step-card" id="time-section" aria-labelledby="step3-title">
+        <div class="step-head">
+          <span class="step-num" id="step3-num" aria-hidden="true">3</span>
+          <h2 id="step3-title">เลือกเวลาเริ่ม</h2>
+          <span class="step-sub" id="selected-room-label"></span>
+        </div>
+        <div id="time-body">
+          <p class="step-placeholder">เลือกห้องด้านบนก่อน แล้วช่วงเวลาที่ว่างจะแสดงที่นี่</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- แถบสรุปการจอง (ติดขอบล่างจอเมื่อเลือกเวลาแล้ว) -->
+    <div class="checkout-bar" id="checkout-bar" hidden aria-live="polite">
+      <div class="checkout-inner">
+        <div class="checkout-info">
+          <b id="sum-room">—</b>
+          <span id="sum-when">—</span>
+        </div>
+        <div class="checkout-total">
+          <span>รวม</span>
+          <b id="sum-total">—</b>
+        </div>
+        <button class="btn-primary" id="btn-book" onclick="submitBooking()">จองเลย</button>
       </div>
     </div>
   </div>
@@ -76,14 +140,14 @@
       <p>ข่าวสาร ประกาศ และเอกสารจากทางร้าน อัปเดตล่าสุดอยู่ด้านบน</p>
     </div>
     <div class="container">
-      <div id="news-list"><p class="loading">กำลังโหลด...</p></div>
+      <div id="news-list"><p class="loading">กำลังโหลด…</p></div>
     </div>
   </div>
 
   <!-- ==================== ดูเอกสาร PDF ของประกาศ ==================== -->
   <div id="page-doc" class="page">
     <div class="container doc-page">
-      <button class="doc-back" onclick="closePdf()">‹ กลับไปหน้าประชาสัมพันธ์</button>
+      <a class="doc-back" href="#news">‹ กลับไปหน้าประชาสัมพันธ์</a>
       <div class="doc-head">
         <div class="doc-title">
           <h2 id="doc-title"></h2>
@@ -108,60 +172,199 @@
 
   <!-- ==================== LOGIN ==================== -->
   <div id="page-login" class="page">
-    <div class="auth-card">
+    <form class="auth-card" id="login-form" novalidate>
       <h2>เข้าสู่ระบบ</h2>
-      <input type="email"    id="login-email"    placeholder="อีเมล" />
-      <input type="password" id="login-password" placeholder="รหัสผ่าน" />
-      <button class="btn-primary" onclick="doLogin()">เข้าสู่ระบบ</button>
-      <p class="auth-switch">ยังไม่มีบัญชี? <a href="#" onclick="showPage('register')">สมัครสมาชิก</a></p>
-      <p class="auth-switch"><a href="#" onclick="showPage('change-password')">เปลี่ยนรหัสผ่าน</a></p>
-      <p id="login-error" class="error-msg"></p>
-    </div>
+      <p class="auth-context" id="login-context" hidden></p>
+      <label class="form-field" for="login-email">
+        <span class="form-label">อีเมล</span>
+        <input type="email" id="login-email" class="field" autocomplete="email" inputmode="email" required aria-describedby="login-email-err" />
+        <span class="form-error-inline" id="login-email-err" role="alert"></span>
+      </label>
+      <label class="form-field" for="login-password">
+        <span class="form-label">รหัสผ่าน</span>
+        <span class="pw-wrap">
+          <input type="password" id="login-password" class="field" autocomplete="current-password" required aria-describedby="login-password-err" />
+          <button type="button" class="pw-toggle" aria-label="แสดงรหัสผ่าน" aria-pressed="false">แสดง</button>
+        </span>
+        <span class="form-error-inline" id="login-password-err" role="alert"></span>
+      </label>
+      <p class="form-alert" id="login-error" role="alert" hidden></p>
+      <button class="btn-primary btn-block" type="submit">เข้าสู่ระบบ</button>
+      <p class="auth-switch">ยังไม่มีบัญชี? <a href="#register">สมัครสมาชิก</a></p>
+      <p class="auth-help">ลืมรหัสผ่าน? ติดต่อร้านเพื่อให้ผู้ดูแลตั้งรหัสผ่านใหม่ให้ <span id="login-contact"></span></p>
+    </form>
   </div>
 
   <!-- ==================== CHANGE PASSWORD ==================== -->
   <div id="page-change-password" class="page">
-    <div class="auth-card">
+    <form class="auth-card" id="cp-form" novalidate>
       <h2>เปลี่ยนรหัสผ่าน</h2>
-      <input type="email"    id="cp-email"    placeholder="อีเมล" />
-      <input type="password" id="cp-old"      placeholder="รหัสผ่านเดิม" />
-      <input type="password" id="cp-new"      placeholder="รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)" />
-      <input type="password" id="cp-confirm"  placeholder="ยืนยันรหัสผ่านใหม่" />
-      <button class="btn-primary" onclick="doChangePassword()">บันทึกรหัสผ่านใหม่</button>
-      <p class="auth-switch"><a href="#" onclick="showPage('login')">กลับไปหน้าเข้าสู่ระบบ</a></p>
-      <p id="cp-error" class="error-msg"></p>
-    </div>
+      <label class="form-field" for="cp-email">
+        <span class="form-label">อีเมล</span>
+        <input type="email" id="cp-email" class="field" autocomplete="username" inputmode="email" required aria-describedby="cp-email-err" />
+        <span class="form-error-inline" id="cp-email-err" role="alert"></span>
+      </label>
+      <label class="form-field" for="cp-old">
+        <span class="form-label">รหัสผ่านเดิม</span>
+        <span class="pw-wrap">
+          <input type="password" id="cp-old" class="field" autocomplete="current-password" required aria-describedby="cp-old-err" />
+          <button type="button" class="pw-toggle" aria-label="แสดงรหัสผ่าน" aria-pressed="false">แสดง</button>
+        </span>
+        <span class="form-error-inline" id="cp-old-err" role="alert"></span>
+      </label>
+      <label class="form-field" for="cp-new">
+        <span class="form-label">รหัสผ่านใหม่</span>
+        <span class="pw-wrap">
+          <input type="password" id="cp-new" class="field" autocomplete="new-password" minlength="6" required aria-describedby="cp-new-hint cp-new-err" />
+          <button type="button" class="pw-toggle" aria-label="แสดงรหัสผ่าน" aria-pressed="false">แสดง</button>
+        </span>
+        <span class="form-hint" id="cp-new-hint">อย่างน้อย 6 ตัวอักษร และต้องไม่ซ้ำรหัสเดิม</span>
+        <span class="form-error-inline" id="cp-new-err" role="alert"></span>
+      </label>
+      <label class="form-field" for="cp-confirm">
+        <span class="form-label">ยืนยันรหัสผ่านใหม่</span>
+        <input type="password" id="cp-confirm" class="field" autocomplete="new-password" required aria-describedby="cp-confirm-err" />
+        <span class="form-error-inline" id="cp-confirm-err" role="alert"></span>
+      </label>
+      <p class="form-alert" id="cp-error" role="alert" hidden></p>
+      <button class="btn-primary btn-block" type="submit">บันทึกรหัสผ่านใหม่</button>
+      <p class="auth-switch"><a href="#" onclick="event.preventDefault(); history.length > 1 ? history.back() : showPage('home')">‹ ย้อนกลับ</a></p>
+    </form>
   </div>
 
   <!-- ==================== REGISTER ==================== -->
   <div id="page-register" class="page">
-    <div class="auth-card">
+    <form class="auth-card" id="reg-form" novalidate>
       <h2>สมัครสมาชิก</h2>
-      <input type="text"     id="reg-name"     placeholder="ชื่อ-นามสกุล" />
-      <input type="email"    id="reg-email"    placeholder="อีเมล" />
-      <input type="tel"      id="reg-phone"    placeholder="เบอร์โทร" />
-      <input type="password" id="reg-password" placeholder="รหัสผ่าน" />
-      <button class="btn-primary" onclick="doRegister()">สมัครสมาชิก</button>
-      <p class="auth-switch">มีบัญชีแล้ว? <a href="#" onclick="showPage('login')">เข้าสู่ระบบ</a></p>
-      <p id="reg-error" class="error-msg"></p>
-    </div>
+      <p class="auth-sub">สมัครครั้งเดียว ใช้จองห้องและดูประวัติการจองได้ตลอด</p>
+      <label class="form-field" for="reg-name">
+        <span class="form-label">ชื่อ-นามสกุล <span class="req" aria-hidden="true">*</span></span>
+        <input type="text" id="reg-name" class="field" autocomplete="name" maxlength="100" required aria-describedby="reg-name-err" />
+        <span class="form-error-inline" id="reg-name-err" role="alert"></span>
+      </label>
+      <label class="form-field" for="reg-email">
+        <span class="form-label">อีเมล <span class="req" aria-hidden="true">*</span></span>
+        <input type="email" id="reg-email" class="field" autocomplete="email" inputmode="email" maxlength="100" required aria-describedby="reg-email-err" />
+        <span class="form-error-inline" id="reg-email-err" role="alert"></span>
+      </label>
+      <label class="form-field" for="reg-phone">
+        <span class="form-label">เบอร์โทร</span>
+        <input type="tel" id="reg-phone" class="field" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="เช่น 0812345678" aria-describedby="reg-phone-hint reg-phone-err" />
+        <span class="form-hint" id="reg-phone-hint">ไม่บังคับ — ใช้ติดต่อกลับเรื่องการจอง</span>
+        <span class="form-error-inline" id="reg-phone-err" role="alert"></span>
+      </label>
+      <label class="form-field" for="reg-password">
+        <span class="form-label">รหัสผ่าน <span class="req" aria-hidden="true">*</span></span>
+        <span class="pw-wrap">
+          <input type="password" id="reg-password" class="field" autocomplete="new-password" minlength="6" required aria-describedby="reg-password-hint reg-password-err" />
+          <button type="button" class="pw-toggle" aria-label="แสดงรหัสผ่าน" aria-pressed="false">แสดง</button>
+        </span>
+        <span class="form-hint" id="reg-password-hint">อย่างน้อย 6 ตัวอักษร</span>
+        <span class="form-error-inline" id="reg-password-err" role="alert"></span>
+      </label>
+      <p class="form-alert" id="reg-error" role="alert" hidden></p>
+      <button class="btn-primary btn-block" type="submit">สมัครและเข้าสู่ระบบ</button>
+      <p class="auth-switch">มีบัญชีแล้ว? <a href="#login">เข้าสู่ระบบ</a></p>
+    </form>
   </div>
 
-  <!-- ==================== HISTORY ==================== -->
+  <!-- ==================== HISTORY: การจองของฉัน ==================== -->
   <div id="page-history" class="page">
     <div class="container">
-      <h2>ประวัติการจอง</h2>
-      <div id="history-list"><p class="loading">กำลังโหลด...</p></div>
+      <div class="page-head">
+        <h2>การจองของฉัน</h2>
+        <a href="#home" class="btn-primary btn-sm">+ จองห้องใหม่</a>
+      </div>
+      <div class="chips" id="history-chips" role="group" aria-label="กรองการจอง"></div>
+      <div id="history-list" aria-live="polite"><p class="loading">กำลังโหลด…</p></div>
     </div>
   </div>
 
   <!-- ==================== ADMIN ==================== -->
   <div id="page-admin" class="page">
-    <div class="container">
-      <h2>Admin Dashboard</h2>
-      <div class="stats-row" id="admin-stats"></div>
+    <div class="admin-shell">
+      <header class="admin-header">
+        <div>
+          <h2>แผงควบคุมผู้ดูแล</h2>
+          <p class="admin-sub" id="admin-updated">กำลังโหลดข้อมูล…</p>
+        </div>
+        <button class="btn-ghost" id="admin-refresh" onclick="loadAdmin()" title="โหลดข้อมูลล่าสุด">↻ รีเฟรช</button>
+      </header>
 
-      <section class="report" id="monthly-report">
+      <div class="admin-tabs" role="tablist" aria-label="เมนูผู้ดูแล">
+        <button role="tab" id="tab-overview" data-tab="overview" aria-controls="panel-overview">ภาพรวม</button>
+        <button role="tab" id="tab-bookings" data-tab="bookings" aria-controls="panel-bookings">การจอง <span class="tab-count" id="tab-count-pending" hidden></span></button>
+        <button role="tab" id="tab-rooms"    data-tab="rooms"    aria-controls="panel-rooms">ห้องซ้อม</button>
+        <button role="tab" id="tab-users"    data-tab="users"    aria-controls="panel-users">สมาชิก</button>
+        <button role="tab" id="tab-news"     data-tab="news"     aria-controls="panel-news">ประกาศ</button>
+        <button role="tab" id="tab-report"   data-tab="report"   aria-controls="panel-report">รายงาน</button>
+      </div>
+
+      <!-- ภาพรวม: สิ่งที่ต้องทำก่อน -->
+      <section class="admin-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+        <div class="stats-row" id="admin-stats"></div>
+        <div class="overview-grid">
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h3>สลิปรอตรวจ</h3>
+              <span class="cell-sub" id="queue-note"></span>
+            </div>
+            <div id="slip-queue"><p class="loading">กำลังโหลด…</p></div>
+          </div>
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h3>ตารางวันนี้</h3>
+              <span class="cell-sub" id="today-label"></span>
+            </div>
+            <div id="today-schedule"><p class="loading">กำลังโหลด…</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- การจอง -->
+      <section class="admin-panel" id="panel-bookings" role="tabpanel" aria-labelledby="tab-bookings" hidden>
+        <div class="toolbar">
+          <div class="chips" id="booking-chips" role="group" aria-label="กรองตามสถานะ"></div>
+          <div class="toolbar-right">
+            <input type="search" id="booking-search" class="field" placeholder="ค้นหา รหัส / ชื่อ / เบอร์ / ห้อง" aria-label="ค้นหาการจอง" />
+            <input type="date" id="booking-date" class="field" aria-label="กรองตามวันที่ใช้ห้อง" />
+            <button class="btn-ghost btn-sm" onclick="setBookingDate(localDateStr())">วันนี้</button>
+            <button class="btn-ghost btn-sm" id="booking-clear" onclick="clearBookingFilters()" hidden>ล้างตัวกรอง</button>
+          </div>
+        </div>
+        <p class="result-count" id="booking-count" aria-live="polite"></p>
+        <div id="admin-bookings"><p class="loading">กำลังโหลด…</p></div>
+      </section>
+
+      <!-- ห้องซ้อม -->
+      <section class="admin-panel" id="panel-rooms" role="tabpanel" aria-labelledby="tab-rooms" hidden>
+        <p class="panel-hint">เปิด/ปิดห้องได้จากสวิตช์ ส่วนชื่อ ราคา และอุปกรณ์ กด "แก้ไข" — ลูกค้าเห็นการเปลี่ยนแปลงทันที</p>
+        <div class="room-admin-grid" id="admin-rooms"><p class="loading">กำลังโหลด…</p></div>
+      </section>
+
+      <!-- สมาชิก -->
+      <section class="admin-panel" id="panel-users" role="tabpanel" aria-labelledby="tab-users" hidden>
+        <div class="toolbar">
+          <div class="chips" id="user-chips" role="group" aria-label="กรองตามสิทธิ์"></div>
+          <div class="toolbar-right">
+            <input type="search" id="user-search" class="field" placeholder="ค้นหา ชื่อ / อีเมล / เบอร์" aria-label="ค้นหาสมาชิก" />
+          </div>
+        </div>
+        <p class="result-count" id="user-count" aria-live="polite"></p>
+        <div id="admin-users"><p class="loading">กำลังโหลด…</p></div>
+      </section>
+
+      <!-- ประกาศ -->
+      <section class="admin-panel" id="panel-news" role="tabpanel" aria-labelledby="tab-news" hidden>
+        <div class="toolbar">
+          <p class="panel-hint" style="margin:0">ประกาศที่ปักหมุดจะขึ้นเป็นแถบบนหน้าหลัก</p>
+          <button class="btn-primary btn-sm" onclick="openNewsDrawer()">+ เพิ่มประกาศ</button>
+        </div>
+        <div id="admin-news"><p class="loading">กำลังโหลด…</p></div>
+      </section>
+
+      <!-- รายงาน -->
+      <section class="admin-panel report" id="panel-report" role="tabpanel" aria-labelledby="tab-report" hidden>
         <div class="report-head">
           <div>
             <h3>รายงานประจำเดือน</h3>
@@ -169,65 +372,103 @@
           </div>
           <div class="report-actions">
             <button class="btn-secondary" onclick="shiftReportMonth(-1)" aria-label="เดือนก่อน">‹</button>
-            <input type="month" id="report-month" onchange="loadMonthlyReport()" />
+            <input type="month" id="report-month" onchange="loadMonthlyReport()" aria-label="เลือกเดือน" />
             <button class="btn-secondary" onclick="shiftReportMonth(1)" aria-label="เดือนถัดไป">›</button>
             <button class="btn-secondary" onclick="window.print()">พิมพ์ / PDF</button>
           </div>
         </div>
-        <div id="report-body"><p class="loading">กำลังโหลด...</p></div>
+        <div id="report-body"><p class="loading">กำลังโหลด…</p></div>
       </section>
-
-      <h3 style="margin:20px 0 10px">ข่าวประชาสัมพันธ์</h3>
-      <div class="report-card news-admin">
-        <div id="admin-news"><p class="loading">กำลังโหลด...</p></div>
-        <details class="news-form" id="news-form">
-          <summary id="nf-heading">+ เพิ่มประกาศใหม่</summary>
-          <div class="news-form-grid">
-            <label>หัวข้อ<input type="text" id="nf-title" maxlength="150" placeholder="เช่น ปิดปรับปรุงห้อง C วันที่ 5 ธ.ค." /></label>
-            <label>รายละเอียด<textarea id="nf-body" rows="5" maxlength="5000" placeholder="เขียนเหมือนคุยกับลูกค้า เช่น ช่วงนี้ห้อง C ขอปิดเปลี่ยนชุดกลองใหม่ 1 วันนะครับ"></textarea></label>
-            <label>ไฟล์ PDF (ไม่บังคับ, ไม่เกิน 10MB)<input type="file" id="nf-pdf" accept="application/pdf,.pdf" /></label>
-            <div id="nf-current-pdf" style="display:none"></div>
-            <label class="nf-check"><input type="checkbox" id="nf-pinned" /> 📌 ปักหมุดไว้บนสุด</label>
-          </div>
-          <button class="btn-primary" id="nf-save" onclick="adminSaveNews()">เผยแพร่</button>
-          <button class="btn-secondary" id="nf-cancel" onclick="resetNewsForm()" style="display:none">ยกเลิกการแก้ไข</button>
-          <p class="error-msg" id="nf-msg" style="text-align:left"></p>
-        </details>
-      </div>
-
-      <h3 style="margin:20px 0 10px">รายการจองทั้งหมด</h3>
-      <div id="admin-bookings"><p class="loading">กำลังโหลด...</p></div>
-      <h3 style="margin:20px 0 10px">รายชื่อผู้ใช้</h3>
-      <div id="admin-users"><p class="loading">กำลังโหลด...</p></div>
     </div>
   </div>
+
+  </main>
+
+  <!-- Drawer: แก้ไขข้อมูล / ดูรายละเอียด (Admin) -->
+  <div class="drawer-overlay" id="drawer" hidden>
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <header class="drawer-head">
+        <h3 id="drawer-title"></h3>
+        <button class="icon-btn" onclick="closeDrawer()" aria-label="ปิด">✕</button>
+      </header>
+      <div class="drawer-body" id="drawer-body"></div>
+      <footer class="drawer-foot" id="drawer-foot"></footer>
+    </aside>
+  </div>
+
+  <!-- กล่องยืนยันการกระทำ (แทน confirm() ของเบราว์เซอร์) -->
+  <div class="modal-overlay" id="confirm-dialog" style="display:none">
+    <div class="modal confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="cd-title" aria-describedby="cd-message">
+      <h3 id="cd-title"></h3>
+      <p id="cd-message"></p>
+      <div id="cd-reason-wrap" hidden>
+        <div class="chips chips-wrap" id="cd-presets"></div>
+        <textarea id="cd-reason" class="field" rows="2" maxlength="255"></textarea>
+      </div>
+      <div class="confirm-actions">
+        <button class="btn-secondary" id="cd-cancel">ยกเลิก</button>
+        <button class="btn-primary" id="cd-ok">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- แจ้งผลการทำงาน -->
+  <div class="toast-stack" id="toasts" role="status" aria-live="polite"></div>
 
   <!-- Modal: ดูรูปสลิป (Admin) -->
   <div class="modal-overlay" id="slip-modal" style="display:none" onclick="if(event.target===this) closeSlipModal()">
     <div class="modal slip-modal">
       <img id="slip-modal-img" src="" alt="สลิปโอนเงิน" />
-      <button class="btn-secondary" onclick="closeSlipModal()">ปิด</button>
+      <div class="confirm-actions">
+        <a class="btn-secondary" id="slip-modal-open" target="_blank" rel="noopener">เปิดรูปเต็ม ↗</a>
+        <button class="btn-primary" onclick="closeSlipModal()">ปิด</button>
+      </div>
     </div>
   </div>
 
-  <!-- Modal: สำเร็จ -->
-  <div class="modal-overlay" id="modal" style="display:none">
-    <div class="modal">
-      <div class="modal-icon">✅</div>
-      <h3>จองสำเร็จ!</h3>
-      <p>กรุณาอัปโหลดสลิปโอนเงินภายใน 30 นาที</p>
-      <div class="confirm-code" id="modal-code"></div>
-      <label style="font-size:14px;margin-top:16px;display:block">แนบสลิปได้เลย:</label>
-      <input type="file" id="slip-file" accept="image/*" style="margin:8px 0" />
-      <button class="btn-primary" id="slip-btn" onclick="uploadSlip()">อัปโหลดสลิป</button>
-      <button class="btn-secondary" onclick="closeModal()">ปิด</button>
-      <p id="slip-msg" class="error-msg"></p>
+  <!-- Modal: ชำระเงิน / แนบสลิป (หลังจองสำเร็จ หรือกดจากหน้าการจองของฉัน) -->
+  <div class="modal-overlay" id="pay-modal" hidden>
+    <div class="modal pay-modal" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+      <button class="icon-btn modal-close" onclick="closePayModal()" aria-label="ปิด">✕</button>
+      <div class="pay-head">
+        <span class="pay-step" id="pay-kicker">จองสำเร็จ · ขั้นสุดท้าย</span>
+        <h3 id="pay-title">โอนเงินแล้วแนบสลิป</h3>
+      </div>
+      <dl class="pay-summary">
+        <div><dt>รหัสการจอง</dt><dd><b class="mono" id="pay-code"></b> <button type="button" class="link-btn inline" id="pay-copy">คัดลอก</button></dd></div>
+        <div id="pay-when-row"><dt>ห้อง / เวลา</dt><dd id="pay-when"></dd></div>
+        <div><dt>ยอดที่ต้องโอน</dt><dd><b class="pay-amount" id="pay-amount"></b></dd></div>
+      </dl>
+      <div class="pay-deadline" id="pay-deadline" role="timer"></div>
+      <div class="pay-info" id="pay-info" hidden></div>
+
+      <input type="file" id="slip-file" class="sr-only" accept="image/jpeg,image/png,image/webp" />
+      <label class="dropzone" id="slip-drop" for="slip-file">
+        <span class="dropzone-icon" aria-hidden="true">📎</span>
+        <b>แตะเพื่อเลือกรูปสลิป</b>
+        <span>หรือลากไฟล์มาวางที่นี่ · JPG, PNG, WEBP ไม่เกิน 5MB</span>
+      </label>
+      <div class="slip-preview" id="slip-preview" hidden>
+        <img id="slip-preview-img" alt="ตัวอย่างสลิปที่เลือก" />
+        <div>
+          <b id="slip-preview-name"></b>
+          <span id="slip-preview-size" class="cell-sub"></span>
+          <label class="link-btn inline" for="slip-file" tabindex="0">เปลี่ยนรูป</label>
+        </div>
+      </div>
+      <p class="form-error-inline" id="slip-msg" role="alert"></p>
+
+      <div class="pay-actions">
+        <button class="btn-primary btn-block" id="slip-btn" onclick="uploadSlip()" disabled>ส่งสลิป</button>
+        <button class="btn-ghost btn-block" onclick="closePayModal()">แนบสลิปภายหลัง</button>
+      </div>
+      <p class="pay-note">แนบสลิปภายหลังได้ที่เมนู "การจองของฉัน" ก่อนหมดเวลา</p>
     </div>
   </div>
 
   <!-- Modal: ชำระเงินสำเร็จ (หลังอัปโหลดสลิป) แล้วพาไปหน้าประวัติ -->
-  <div class="modal-overlay" id="paid-modal" style="display:none">
-    <div class="modal paid-modal" role="alertdialog" aria-labelledby="paid-title">
+  <div class="modal-overlay" id="paid-modal" hidden>
+    <div class="modal paid-modal" role="alertdialog" aria-modal="true" aria-labelledby="paid-title">
       <div class="paid-check" aria-hidden="true">
         <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" /><path d="M15 27 l7 7 l15 -16" /></svg>
       </div>
@@ -239,7 +480,7 @@
       </div>
       <div class="paid-progress"><span id="paid-bar"></span></div>
       <p class="paid-countdown" id="paid-countdown"></p>
-      <button class="btn-primary" onclick="goToHistory()">ไปหน้าประวัติเลย</button>
+      <button class="btn-primary btn-block" onclick="goToHistory()">ไปที่การจองของฉัน</button>
     </div>
   </div>
 

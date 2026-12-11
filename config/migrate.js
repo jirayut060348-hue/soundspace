@@ -63,6 +63,18 @@ async function migrate() {
     console.log('Migration: removed users.password_plain (plaintext passwords deleted)');
   }
 
+  // เหตุผลที่แอดมินยกเลิก/ปฏิเสธการจอง (ลูกค้าเห็นในหน้าประวัติ)
+  if (!(await columnExists('bookings', 'admin_note'))) {
+    await db.query('ALTER TABLE bookings ADD COLUMN admin_note VARCHAR(255) NULL AFTER confirm_code');
+    console.log('Migration: added bookings.admin_note');
+  }
+
+  // สถานะการส่งอีเมลของแต่ละแจ้งเตือน (ตารางที่สร้างไว้ก่อนมีระบบอีเมลยังไม่มีคอลัมน์นี้)
+  if (!(await columnExists('notifications', 'email_status'))) {
+    await db.query('ALTER TABLE notifications ADD COLUMN email_status VARCHAR(10) NULL AFTER read_at');
+    console.log('Migration: added notifications.email_status');
+  }
+
   // index ช่วยให้คิวรีที่เรียกบ่อยไม่ต้องไล่อ่านทั้งตารางเมื่อการจองเยอะขึ้น
   const bookingIndexes = {
     idx_room_date:      '(room_id, booking_date)',   // เช็กเวลาว่าง / กันจองซ้อน

@@ -4,17 +4,18 @@ const path    = require('path');
 const fs      = require('fs');
 require('dotenv').config();
 
-// โฟลเดอร์เก็บสลิปไม่ได้อยู่ใน git — สร้างให้เองเมื่อรันบนเซิร์ฟเวอร์ใหม่
-fs.mkdirSync(path.join(__dirname, 'public', 'uploads'), { recursive: true });
-
-const authRoutes    = require('./routes/auth');
+const authRoutes   = require('./routes/auth');
 const roomRoutes    = require('./routes/rooms');
 const bookingRoutes = require('./routes/bookings');
 const adminRoutes   = require('./routes/admin');
 const newsRoutes    = require('./routes/announcements');
+const notifyRoutes  = require('./routes/notifications');
 const { expireStaleBookings } = require('./config/expireBookings');
 const { migrate } = require('./config/migrate');
-const { filesRouter } = require('./config/fileStore');
+const { filesRouter, SLIP_DIR, ANNOUNCE_DIR } = require('./config/fileStore');
+
+// โฟลเดอร์สำเนาไฟล์อัปโหลดไม่ได้อยู่ใน git — สร้างให้เองเมื่อรันบนเครื่อง/เซิร์ฟเวอร์ใหม่
+for (const dir of [SLIP_DIR, ANNOUNCE_DIR]) fs.mkdirSync(dir, { recursive: true });
 const db = require('./config/db');
 
 // ไม่มี JWT_SECRET = ไม่มีใคร login ได้ — หยุดพร้อมบอกสาเหตุ ดีกว่าเปิดเว็บที่พังแบบเงียบ ๆ
@@ -24,7 +25,7 @@ if (!process.env.JWT_SECRET) {
 }
 
 const app  = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 5200;
 
 // ถ้า deploy หลัง proxy (Render, Railway, Nginx ฯลฯ) ให้ req.ip เป็น IP จริงของผู้ใช้ — ใช้กับ rate limit
 app.set('trust proxy', 1);
@@ -46,12 +47,34 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+// ค่าที่หน้าเว็บต้องรู้: เวลาเปิด-ปิด กติกาการจอง และช่องทางโอนเงิน (ตั้งใน .env — ไม่ตั้งก็ไม่แสดง)
+const { OPEN_HOUR, CLOSE_HOUR, MAX_DURATION_HRS } = require('./config/booking-rules');
+const { SLIP_DEADLINE_MINUTES } = require('./config/expireBookings');
+app.get('/api/config', (req, res) => {
+  const env = k => String(process.env[k] || '').trim();
+  res.json({
+    open_hour: OPEN_HOUR,
+    close_hour: CLOSE_HOUR,
+    max_duration_hrs: MAX_DURATION_HRS,
+    slip_deadline_minutes: SLIP_DEADLINE_MINUTES,
+    payment: {
+      bank: env('PAYMENT_BANK'),
+      account_no: env('PAYMENT_ACCOUNT_NO'),
+      account_name: env('PAYMENT_ACCOUNT_NAME'),
+      promptpay: env('PAYMENT_PROMPTPAY')
+    },
+    contact: { phone: env('SHOP_PHONE'), line: env('SHOP_LINE') },
+    email_enabled: !!env('SMTP_HOST')
+  });
+});
+
 // Routes
 app.use('/api/auth',     authRoutes);
 app.use('/api/rooms',    roomRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/admin',    adminRoutes);
 app.use('/api/announcements', newsRoutes);
+app.use('/api/notifications', notifyRoutes);
 
 // Serve frontend
 app.get('*', (req, res) => {

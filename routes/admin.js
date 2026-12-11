@@ -1,23 +1,30 @@
 const express = require('express');
 const bcrypt  = require('bcryptjs');
 const db      = require('../config/db');
-const { authMiddleware } = require('./auth');
+const { authMiddleware, EMAIL_RE } = require('./auth');
 const { serverError }    = require('../config/errors');
 const { OPEN_HOUR, CLOSE_HOUR, ALL_SLOTS, todayInBangkok } = require('../config/booking-rules');
 const { uploadPdf, removePdf, originalName } = require('../config/pdfUpload');
+const { sendMail, cancelEmail } = require('../config/mailer');
 const router  = express.Router();
 
-// Middleware: เฉพาะ Admin
-function adminOnly(req, res, next) {
-  if (req.user.role !== 'admin')
-    return res.status(403).json({ message: 'สงวนสิทธิ์สำหรับผู้ดูแลระบบ' });
-  next();
+// Middleware: เฉพาะ Admin — เช็กสิทธิ์จากฐานข้อมูล ไม่เชื่อ role ใน token อย่างเดียว
+// (แอดมินที่ถูกปลดสิทธิ์จะหมดสิทธิ์ทันที ไม่ต้องรอ token หมดอายุ 7 วัน)
+async function adminOnly(req, res, next) {
+  try {
+    const [[u]] = await db.query('SELECT role FROM users WHERE id = ?', [req.user.id]);
+    if (!u || u.role !== 'admin')
+      return res.status(403).json({ message: 'สงวนสิทธิ์สำหรับผู้ดูแลระบบ' });
+    next();
+  } catch (err) {
+    serverError(res, err, 'adminOnly');
+  }
 }
 
 // GET /api/admin/bookings — ดูการจองทั้งหมด
 router.get('/bookings', authMiddleware, adminOnly, async (req, res) => {
   const { status, date } = req.query;
-  let query = `SELECT b.*, u.name AS user_name, u.phone, r.name AS room_name
+  let query = `SELECT b.*, u.name AS user_name, u.phone, u.email AS user_email, r.name AS room_name
                FROM bookings b
                JOIN users u ON b.user_id = u.id
                JOIN rooms r ON b.room_id = r.id
@@ -59,6 +66,94 @@ router.patch('/bookings/:id/confirm', authMiddleware, adminOnly, async (req, res
     serverError(res, err, 'admin/confirm');
   }
 });
+
+// PATCH /api/admin/bookings/:id/cancel — แอดมินยกเลิก/ปฏิเสธการจอง พร้อมเหตุผลที่ลูกค้าจะเห็น
+router.patch('/bookings/:id/cancel', authMiddleware, adminOnly, async (req, res) => {
+  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+  if (reason.length > 255)
+    return res.status(400).json({ message: 'เหตุผลยาวเกิน 255 ตัวอักษร' });
+  let conn;
+  try {
+    const [rows] = await db.query(
+      `SELECT b.status, b.user_id, b.confirm_code, b.booking_date, b.start_time, b.end_time, b.slip_url,
+              r.name AS room_name, u.name AS user_name, u.email AS user_email
+       FROM bookings b JOIN rooms r ON b.room_id = r.id JOIN users u ON b.user_id = u.id WHERE b.id = ?`,
+      [req.params.id]
+    );
+    if (!rows.length) return res.status(404).json({ message: 'ไม่พบการจองนี้' });
+    const b = rows[0];
+    if (b.status === 'cancelled')
+      return res.status(400).json({ message: 'การจองนี้ถูกยกเลิกไปแล้ว' });
+
+    // ยกเลิก + แจ้งเตือนลูกค้า ทำพร้อมกันในธุรกรรมเดียว — สำเร็จทั้งคู่หรือไม่เกิดทั้งคู่
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+    // เงื่อนไขสถานะเดิม กันกรณีสถานะเปลี่ยนระหว่างที่แอดมินกำลังกด
+    const [result] = await conn.query(
+      "UPDATE bookings SET status = 'cancelled', admin_note = ? WHERE id = ? AND status = ?",
+      [reason || null, req.params.id, b.status]
+    );
+    if (!result.affectedRows) {
+      await conn.rollback();
+      return res.status(409).json({ message: 'สถานะการจองเปลี่ยนไปแล้ว กรุณารีเฟรชหน้า' });
+    }
+    const n = cancelNotice(b, reason);
+    const [ins] = await conn.query(
+      "INSERT INTO notifications (user_id, booking_id, type, title, body) VALUES (?, ?, 'booking_cancelled', ?, ?)",
+      [b.user_id, req.params.id, n.title, n.body]
+    );
+    await conn.commit();
+    conn.release();
+    conn = null;
+
+    // ส่งอีเมลหลังบันทึกเสร็จ — ส่งไม่ผ่านก็ไม่กระทบการยกเลิก (ลูกค้ายังเห็นแจ้งเตือนในเว็บ)
+    const email = await emailCancel(b, reason, req);
+    await db.query('UPDATE notifications SET email_status = ? WHERE id = ?', [email, ins.insertId]).catch(() => {});
+    const MSG = {
+      sent: 'ยกเลิกการจองแล้ว แจ้งลูกค้าในเว็บและทางอีเมลแล้ว',
+      skipped: 'ยกเลิกการจองแล้ว แจ้งลูกค้าในเว็บแล้ว (ยังไม่ได้ตั้งค่าการส่งอีเมล)',
+      failed: 'ยกเลิกการจองแล้ว แจ้งลูกค้าในเว็บแล้ว แต่ส่งอีเมลไม่สำเร็จ'
+    };
+    res.json({ message: MSG[email], email });
+  } catch (err) {
+    if (conn) await conn.rollback().catch(() => {});
+    serverError(res, err, 'admin/cancel');
+  } finally {
+    if (conn) conn.release();
+  }
+});
+
+const thaiBookingDate = (d, weekday = 'short') => new Date(String(d).slice(0, 10) + 'T00:00:00')
+  .toLocaleDateString('th-TH', { weekday, day: 'numeric', month: weekday === 'long' ? 'long' : 'short', year: weekday === 'long' ? 'numeric' : '2-digit' });
+
+// อีเมลแจ้งลูกค้า → 'sent' | 'skipped' | 'failed'
+async function emailCancel(b, reason, req) {
+  if (!b.user_email) return 'skipped';
+  try {
+    const mail = cancelEmail({
+      name: b.user_name, code: b.confirm_code, room: b.room_name,
+      date: thaiBookingDate(b.booking_date, 'long'),
+      time: `${String(b.start_time).slice(0, 5)}–${String(b.end_time).slice(0, 5)}`,
+      reason, paid: !!b.slip_url || b.status === 'confirmed',
+      siteUrl: process.env.SITE_URL || `${req.protocol}://${req.get('host')}`
+    });
+    return await sendMail({ to: b.user_email, ...mail });
+  } catch (err) {
+    console.error('Email cancel notice failed:', err.message);
+    return 'failed';
+  }
+}
+
+// ข้อความแจ้งลูกค้าเมื่อร้านยกเลิกการจอง
+function cancelNotice(b, reason) {
+  const date = thaiBookingDate(b.booking_date);
+  const lines = [
+    `${b.room_name} · ${date} · ${String(b.start_time).slice(0, 5)}–${String(b.end_time).slice(0, 5)} น.`,
+    reason ? `เหตุผล: ${reason}` : 'ร้านไม่ได้ระบุเหตุผล หากสงสัยกรุณาติดต่อร้าน'
+  ];
+  if (b.slip_url || b.status === 'confirmed') lines.push('หากโอนเงินไปแล้ว กรุณาติดต่อร้านเรื่องการคืนเงิน');
+  return { title: `ร้านยกเลิกการจอง ${b.confirm_code}`, body: lines.join('\n') };
+}
 
 // GET /api/admin/summary — สถิติภาพรวม
 router.get('/summary', authMiddleware, adminOnly, async (req, res) => {
@@ -220,6 +315,57 @@ router.get('/users', authMiddleware, adminOnly, async (req, res) => {
   }
 });
 
+// PATCH /api/admin/users/:id — แก้ไขข้อมูลผู้ใช้ (ส่งมาเฉพาะช่องที่ต้องการแก้)
+router.patch('/users/:id', authMiddleware, adminOnly, async (req, res) => {
+  const id = Number(req.params.id);
+  const b  = req.body;
+  const sets = [], vals = [];
+  const str = v => (typeof v === 'string' ? v.trim() : null);
+
+  try {
+    const [[user]] = await db.query('SELECT id, role FROM users WHERE id = ?', [id]);
+    if (!user) return res.status(404).json({ message: 'ไม่พบผู้ใช้นี้' });
+
+    if ('name' in b) {
+      const name = str(b.name);
+      if (!name) return res.status(400).json({ message: 'กรุณาใส่ชื่อ' });
+      if (name.length > 100) return res.status(400).json({ message: 'ชื่อยาวเกิน 100 ตัวอักษร' });
+      sets.push('name = ?'); vals.push(name);
+    }
+    if ('email' in b) {
+      const email = str(b.email);
+      if (!email || email.length > 100 || !EMAIL_RE.test(email))
+        return res.status(400).json({ message: 'รูปแบบอีเมลไม่ถูกต้อง' });
+      const [dup] = await db.query('SELECT id FROM users WHERE email = ? AND id <> ?', [email, id]);
+      if (dup.length) return res.status(409).json({ message: 'อีเมลนี้มีผู้ใช้อื่นใช้อยู่แล้ว' });
+      sets.push('email = ?'); vals.push(email);
+    }
+    if ('phone' in b) {
+      const phone = str(b.phone) ?? '';
+      if (phone.length > 20) return res.status(400).json({ message: 'เบอร์โทรยาวเกิน 20 ตัวอักษร' });
+      sets.push('phone = ?'); vals.push(phone || null);
+    }
+    if ('role' in b && b.role !== user.role) {
+      if (!['user', 'admin'].includes(b.role))
+        return res.status(400).json({ message: 'สิทธิ์ต้องเป็น user หรือ admin' });
+      if (id === req.user.id)
+        return res.status(400).json({ message: 'เปลี่ยนสิทธิ์ของบัญชีตัวเองไม่ได้' });
+      if (user.role === 'admin') {
+        const [[{ admins }]] = await db.query("SELECT COUNT(*) AS admins FROM users WHERE role = 'admin'");
+        if (admins <= 1) return res.status(400).json({ message: 'ต้องมีแอดมินอย่างน้อย 1 คน' });
+      }
+      sets.push('role = ?'); vals.push(b.role);
+    }
+    if (!sets.length) return res.json({ message: 'ไม่มีข้อมูลที่เปลี่ยนแปลง' });
+
+    await db.query(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, [...vals, id]);
+    res.json({ message: 'บันทึกข้อมูลผู้ใช้แล้ว' });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ message: 'อีเมลนี้มีผู้ใช้อื่นใช้อยู่แล้ว' });
+    serverError(res, err, 'admin/update-user');
+  }
+});
+
 // PATCH /api/admin/users/:id/password — แอดมินตั้งรหัสผ่านใหม่ให้ผู้ใช้
 router.patch('/users/:id/password', authMiddleware, adminOnly, async (req, res) => {
   const { new_password } = req.body;
@@ -305,16 +451,42 @@ router.delete('/announcements/:id', authMiddleware, adminOnly, async (req, res) 
   }
 });
 
-// PATCH /api/admin/rooms/:id — แก้ไขสถานะห้อง
+// PATCH /api/admin/rooms/:id — แก้ไขข้อมูลห้อง (ส่งมาเฉพาะช่องที่ต้องการแก้)
+const ROOM_TEXT_FIELDS = {
+  name:      { label: 'ชื่อห้อง', max: 50, required: true },
+  type:      { label: 'ประเภท', max: 50 },
+  capacity:  { label: 'จำนวนคน', max: 20 },
+  equipment: { label: 'อุปกรณ์', max: 1000 }
+};
 router.patch('/rooms/:id', authMiddleware, adminOnly, async (req, res) => {
-  const { status } = req.body;
-  if (!['available','unavailable'].includes(status))
-    return res.status(400).json({ message: 'status ต้องเป็น available หรือ unavailable' });
+  const b = req.body;
+  const sets = [], vals = [];
+
+  for (const [field, rule] of Object.entries(ROOM_TEXT_FIELDS)) {
+    if (!(field in b)) continue;
+    if (typeof b[field] !== 'string') return res.status(400).json({ message: `${rule.label}ไม่ถูกต้อง` });
+    const v = b[field].trim();
+    if (rule.required && !v) return res.status(400).json({ message: `กรุณาใส่${rule.label}` });
+    if (v.length > rule.max) return res.status(400).json({ message: `${rule.label}ยาวเกิน ${rule.max} ตัวอักษร` });
+    sets.push(`${field} = ?`); vals.push(v || null);
+  }
+  if ('price' in b) {
+    const price = Number(b.price);
+    if (b.price === '' || !Number.isFinite(price) || price < 0 || price > 999999)
+      return res.status(400).json({ message: 'ราคาต้องเป็นตัวเลข 0–999,999' });
+    sets.push('price = ?'); vals.push(Math.round(price * 100) / 100);
+  }
+  if ('status' in b) {
+    if (!['available', 'unavailable'].includes(b.status))
+      return res.status(400).json({ message: 'status ต้องเป็น available หรือ unavailable' });
+    sets.push('status = ?'); vals.push(b.status);
+  }
+  if (!sets.length) return res.status(400).json({ message: 'ไม่มีข้อมูลให้แก้ไข' });
 
   try {
-    const [result] = await db.query('UPDATE rooms SET status = ? WHERE id = ?', [status, req.params.id]);
+    const [result] = await db.query(`UPDATE rooms SET ${sets.join(', ')} WHERE id = ?`, [...vals, req.params.id]);
     if (!result.affectedRows) return res.status(404).json({ message: 'ไม่พบห้องนี้' });
-    res.json({ message: 'อัปเดตสถานะห้องสำเร็จ' });
+    res.json({ message: 'บันทึกข้อมูลห้องแล้ว' });
   } catch (err) {
     serverError(res, err, 'admin/rooms');
   }
