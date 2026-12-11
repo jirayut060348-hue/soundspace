@@ -6,11 +6,12 @@ const { rateLimit }   = require('../config/rateLimit');
 const { serverError } = require('../config/errors');
 const router   = express.Router();
 
-// จำกัดการเดารหัสผ่าน: 10 ครั้ง / 15 นาที / IP
-const loginLimiter = rateLimit({
+// จำกัดการเดารหัสผ่านตอนเปลี่ยนรหัสผ่าน: 10 ครั้ง / 15 นาที / IP
+// (หน้า login ไม่จำกัดจำนวนครั้งแล้ว)
+const passwordLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
-  message: 'พยายามเข้าสู่ระบบหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่'
+  message: 'พยายามหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่'
 });
 
 // Middleware: ตรวจ JWT Token
@@ -71,7 +72,7 @@ router.post('/register', async (req, res) => {
 });
 
 // POST /api/auth/login
-router.post('/login', loginLimiter, async (req, res) => {
+router.post('/login', async (req, res) => {
   const { email, password } = req.body;
   if (typeof email !== 'string' || typeof password !== 'string' || !email || !password)
     return res.status(400).json({ message: 'กรุณากรอก email และ password' });
@@ -95,7 +96,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 });
 
 // POST /api/auth/change-password
-router.post('/change-password', loginLimiter, async (req, res) => {
+router.post('/change-password', passwordLimiter, async (req, res) => {
   const { email, old_password, new_password } = req.body;
   if (!email || !old_password || !new_password || [email, old_password, new_password].some(v => typeof v !== 'string'))
     return res.status(400).json({ message: 'กรุณากรอกข้อมูลให้ครบ' });
