@@ -16,15 +16,15 @@ services:
         generateValue: true     # Render สุ่มให้เอง
       - key: DB_SSL
         value: "true"
-      # ฐานข้อมูล Aiven: คัดลอก Host / Port / Password จากหน้า Overview ของ MySQL ใน Aiven มากรอกใน Render
+      # ฐานข้อมูล TiDB Cloud (ฟรี, ใช้แทน MySQL ได้): คัดลอกจากปุ่ม Connect ของคลัสเตอร์มากรอกใน Render
       - key: DB_HOST
         sync: false
       - key: DB_PORT
-        sync: false
+        value: "4000"
       - key: DB_USER
-        value: avnadmin
+        sync: false
       - key: DB_NAME
-        value: defaultdb
+        value: test             # ฐานข้อมูลที่ TiDB สร้างไว้ให้แล้ว
       - key: DB_PASSWORD
         sync: false
       - key: ADMIN_PASSWORD     # รหัสผ่านแอดมินครั้งแรก (8 ตัวขึ้นไป)

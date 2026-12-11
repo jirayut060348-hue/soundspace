@@ -158,12 +158,12 @@ npm start
 ---
 
 ## 🌐 ขึ้นเว็บจริง (ให้คนอื่นเข้าใช้ได้)
-ใช้ **Aiven** (ฐานข้อมูล MySQL ฟรี) + **Render** (รันเว็บฟรี) — ไม่ต้องเปิดคอมทิ้งไว้
+ใช้ **TiDB Cloud** (ฐานข้อมูลที่ใช้แทน MySQL ได้ ฟรี ไม่ต้องใช้บัตร) + **Render** (รันเว็บฟรี) — ไม่ต้องเปิดคอมทิ้งไว้
 
-1. **ฐานข้อมูล** — สมัคร aiven.io → Create service → MySQL → แพ็กเกจ Free → จดค่า Host, Port, User, Password, Database (ปกติชื่อ `defaultdb`)
+1. **ฐานข้อมูล** — สมัคร tidbcloud.com → สร้างคลัสเตอร์แบบ Free (Starter/Serverless) → กด Connect → Generate Password → จดค่า Host, User, Password (Port 4000, Database `test`)
 2. **อัปโค้ดขึ้น GitHub** — ใช้ GitHub Desktop สร้าง repository จากโฟลเดอร์นี้ (`.env` และ `node_modules` จะไม่ถูกอัปเพราะอยู่ใน `.gitignore`)
 3. **เว็บ** — สมัคร render.com → New → Blueprint → เลือก repository นี้ (Render อ่าน `render.yaml` ให้เอง) → กรอก
-   `DB_HOST`, `DB_PORT`, `DB_PASSWORD` จาก Aiven และ `ADMIN_PASSWORD` (รหัสแอดมิน 8 ตัวขึ้นไป) — `DB_USER` (avnadmin) และ `DB_NAME` (defaultdb) ตั้งไว้ให้แล้ว
+   `DB_HOST`, `DB_USER`, `DB_PASSWORD` จาก TiDB และ `ADMIN_PASSWORD` (รหัสแอดมิน 8 ตัวขึ้นไป) — `DB_PORT` (4000) และ `DB_NAME` (test) ตั้งไว้ให้แล้ว
 4. รอ deploy เสร็จ จะได้ลิงก์ `https://soundspace-xxxx.onrender.com` ส่งให้คนอื่นใช้ได้เลย
 
 ตอนเปิดครั้งแรก เซิร์ฟเวอร์สร้างตาราง ห้องตัวอย่าง และตั้งรหัสผ่านแอดมินจาก `ADMIN_PASSWORD` ให้เอง ไม่ต้องรันคำสั่งเพิ่ม
