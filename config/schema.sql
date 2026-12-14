@@ -78,11 +78,55 @@ CREATE TABLE IF NOT EXISTS files (
   created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+-- เครื่องดนตรีให้เช่า (เช่าเป็นวัน) — quantity = จำนวนชิ้นที่ร้านมี · deposit = มัดจำต่อการเช่า 1 ครั้ง
+CREATE TABLE IF NOT EXISTS instruments (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  name          VARCHAR(100) NOT NULL,
+  category      VARCHAR(50),
+  description   TEXT,
+  price_per_day DECIMAL(8,2) NOT NULL,
+  deposit       DECIMAL(8,2) NOT NULL,
+  quantity      INT NOT NULL DEFAULT 1,
+  status        ENUM('available', 'unavailable') DEFAULT 'available',
+  image_url     VARCHAR(255) NULL,                -- รูปโปรไฟล์ /uploads/instrument/instrument-xxxx.jpg
+  archived      TINYINT(1) NOT NULL DEFAULT 0,    -- ลบแล้วแต่มีประวัติการเช่า → ซ่อนไว้ ไม่ลบจริง
+  created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- การเช่าเครื่องดนตรี
+-- ขั้นตอน: pending (รอโอนมัดจำ/รอร้านตรวจ) → reserved (ร้านถือมัดจำไว้ รอรับเครื่อง) → picked_up (รับเครื่องแล้ว จ่ายค่าเช่าที่ร้าน)
+--          → returned (คืนเครื่องแล้ว คืนมัดจำ) · ยกเลิกได้ก่อนรับเครื่อง → cancelled
+-- มัดจำ: unpaid → held (ร้านถือไว้) → refunded (คืนแล้ว อาจหักบางส่วน = deposit_deduct) / forfeited (ริบทั้งหมด)
+CREATE TABLE IF NOT EXISTS rentals (
+  id              INT AUTO_INCREMENT PRIMARY KEY,
+  user_id         INT NOT NULL,
+  instrument_id   INT NOT NULL,
+  start_date      DATE NOT NULL,                       -- วันรับเครื่อง
+  end_date        DATE NOT NULL,                       -- วันคืนเครื่อง (นับรวมเป็นวันเช่า)
+  days            INT NOT NULL,
+  rent_price      DECIMAL(10,2) NOT NULL,              -- ค่าเช่าทั้งหมด (จ่ายที่ร้านวันรับเครื่อง)
+  deposit_amount  DECIMAL(10,2) NOT NULL,              -- มัดจำ (โอนตอนจอง แนบสลิป)
+  status          ENUM('pending', 'reserved', 'picked_up', 'returned', 'cancelled') DEFAULT 'pending',
+  deposit_status  ENUM('unpaid', 'held', 'refunded', 'forfeited') DEFAULT 'unpaid',
+  deposit_deduct  DECIMAL(10,2) NOT NULL DEFAULT 0,    -- ส่วนที่หักจากมัดจำ (เสียหาย / คืนช้า / ไม่มารับ)
+  slip_url        VARCHAR(255),
+  confirm_code    VARCHAR(20) UNIQUE,
+  admin_note      VARCHAR(255),                        -- เหตุผลที่ยกเลิก / หักมัดจำ (ลูกค้าเห็น)
+  picked_up_at    DATETIME NULL,
+  returned_at     DATETIME NULL,
+  created_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id),
+  FOREIGN KEY (instrument_id) REFERENCES instruments(id),
+  INDEX idx_inst_dates (instrument_id, start_date, end_date),  -- เช็กจำนวนที่ว่าง
+  INDEX idx_rent_status_created (status, created_at)            -- ยกเลิกอัตโนมัติเมื่อไม่ส่งสลิปมัดจำ
+);
+
 -- การแจ้งเตือนในเว็บ (ไอคอนกระดิ่ง) — ถึงลูกค้า (ร้านยกเลิกการจอง) และถึงแอดมิน (จองใหม่ / ส่งสลิป / ลูกค้ายกเลิก)
 CREATE TABLE IF NOT EXISTS notifications (
   id          INT AUTO_INCREMENT PRIMARY KEY,
   user_id     INT NOT NULL,
   booking_id  INT NULL,
+  rental_id   INT NULL,                   -- แจ้งเตือนเรื่องการเช่าเครื่องดนตรี
   type        VARCHAR(30) NOT NULL,       -- ลูกค้า: booking_cancelled · แอดมิน: admin_new_booking / admin_slip_uploaded / admin_user_cancelled
   title       VARCHAR(150) NOT NULL,
   body        VARCHAR(500),
@@ -91,6 +135,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+  FOREIGN KEY (rental_id) REFERENCES rentals(id) ON DELETE CASCADE,
   INDEX idx_user_created (user_id, created_at)
 );
 
@@ -141,6 +186,18 @@ SELECT * FROM (
   SELECT 'ห้อง D — Vocal',  'Vocal',  '1–3 คน', 180.00, 'ห้องเสียง ISO, ไมโครโฟน Condenser', 'available'
 ) AS sample
 WHERE NOT EXISTS (SELECT 1 FROM rooms);
+
+INSERT INTO instruments (name, category, description, price_per_day, deposit, quantity, status)
+SELECT * FROM (
+  SELECT 'กีตาร์โปร่ง 41 นิ้ว',          'กีตาร์',     'พร้อมกระเป๋า ปิ๊ก และคาโป้', 150.00, 1000.00, 3, 'available' UNION ALL
+  SELECT 'กีตาร์ไฟฟ้า + แอมป์ 20W',      'กีตาร์',     'พร้อมสายแจ็ก กระเป๋า และสายสะพาย', 250.00, 2000.00, 2, 'available' UNION ALL
+  SELECT 'เบสไฟฟ้า 4 สาย',               'เบส',        'พร้อมสายแจ็กและกระเป๋า', 250.00, 2000.00, 1, 'available' UNION ALL
+  SELECT 'คีย์บอร์ด 61 คีย์ + ขาตั้ง',     'คีย์บอร์ด',  'พร้อมอะแดปเตอร์และที่วางโน้ต', 300.00, 2500.00, 2, 'available' UNION ALL
+  SELECT 'กลองไฟฟ้า',                    'กลอง',       'พร้อมเก้าอี้ ไม้กลอง และหูฟัง', 500.00, 5000.00, 1, 'available' UNION ALL
+  SELECT 'คาฮอง',                        'กลอง',       'พร้อมกระเป๋า', 120.00, 800.00, 2, 'available' UNION ALL
+  SELECT 'ไมโครโฟนไดนามิก + สาย',         'ไมโครโฟน',   'สาย XLR 5 เมตร พร้อมขาตั้ง', 100.00, 500.00, 4, 'available'
+) AS sample
+WHERE NOT EXISTS (SELECT 1 FROM instruments);
 
 -- hash ด้านล่างเป็นค่าตัวอย่าง login ไม่ได้ — หลังสร้างฐานข้อมูลให้รัน:
 --   npm run admin:password -- <รหัสผ่านใหม่>

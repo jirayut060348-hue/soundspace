@@ -61,4 +61,14 @@ function removePayImage(url) {
   if (PAY_IMAGE_URL_RE.test(url || '')) return deleteFile(url);
 }
 
-module.exports = { uploadPopupImage, removePopupImage, POPUP_URL_RE, POPUP_MAX_MB, uploadPayImage, removePayImage, PAY_IMAGE_URL_RE };
+// รูปโปรไฟล์เครื่องดนตรีให้เช่า — /uploads/instrument/instrument-xxxx.jpg
+const INSTRUMENT_IMAGE_URL_RE = /^\/uploads\/instrument\/instrument-[\w-]+\.(jpg|png|webp|gif)$/;
+const uploadInstrumentImage = imageUploader('instrument');
+function removeInstrumentImage(url) {
+  if (INSTRUMENT_IMAGE_URL_RE.test(url || '')) return deleteFile(url);
+}
+
+module.exports = {
+  uploadPopupImage, removePopupImage, POPUP_URL_RE, POPUP_MAX_MB, uploadPayImage, removePayImage, PAY_IMAGE_URL_RE,
+  uploadInstrumentImage, removeInstrumentImage
+};

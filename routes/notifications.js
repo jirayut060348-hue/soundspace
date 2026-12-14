@@ -11,7 +11,7 @@ const LIST_LIMIT = 20;
 router.get('/', authMiddleware, async (req, res) => {
   try {
     const [items] = await db.query(
-      `SELECT n.id, n.booking_id, n.type, n.title, n.body, n.read_at, n.created_at
+      `SELECT n.id, n.booking_id, n.rental_id, n.type, n.title, n.body, n.read_at, n.created_at
        FROM notifications n WHERE n.user_id = ? ORDER BY n.created_at DESC, n.id DESC LIMIT ?`,
       [req.user.id, LIST_LIMIT]
     );

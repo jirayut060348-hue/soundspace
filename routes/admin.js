@@ -556,3 +556,4 @@ router.patch('/rooms/:id', authMiddleware, adminOnly, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.adminOnly = adminOnly;

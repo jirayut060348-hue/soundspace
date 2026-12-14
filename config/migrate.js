@@ -83,6 +83,25 @@ async function migrate() {
     console.log('Migration: added notifications.email_status');
   }
 
+  // แจ้งเตือนเรื่องการเช่าเครื่องดนตรี (ตาราง rentals สร้างใน schema.sql แล้ว)
+  if (!(await columnExists('notifications', 'rental_id'))) {
+    await db.query(
+      `ALTER TABLE notifications ADD COLUMN rental_id INT NULL AFTER booking_id,
+       ADD CONSTRAINT fk_notifications_rental FOREIGN KEY (rental_id) REFERENCES rentals(id) ON DELETE CASCADE`
+    );
+    console.log('Migration: added notifications.rental_id');
+  }
+
+  // รูปโปรไฟล์เครื่องดนตรี + ลบแบบซ่อน (เครื่องที่มีประวัติการเช่า)
+  if (!(await columnExists('instruments', 'image_url'))) {
+    await db.query('ALTER TABLE instruments ADD COLUMN image_url VARCHAR(255) NULL AFTER status');
+    console.log('Migration: added instruments.image_url');
+  }
+  if (!(await columnExists('instruments', 'archived'))) {
+    await db.query('ALTER TABLE instruments ADD COLUMN archived TINYINT(1) NOT NULL DEFAULT 0 AFTER image_url');
+    console.log('Migration: added instruments.archived');
+  }
+
   // รูปภาพของประกาศ (แทนการแนบ PDF)
   if (!(await columnExists('announcements', 'images'))) {
     await db.query('ALTER TABLE announcements ADD COLUMN images TEXT NULL AFTER body');

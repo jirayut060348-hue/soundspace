@@ -51,4 +51,49 @@ function markBookingHandled(bookingId) {
   ).catch(err => console.error('Admin notify mark-read failed:', err.message));
 }
 
-module.exports = { notifyAdmins, notifyAdminsLater, markBookingHandled, ADMIN_TYPES };
+// ---- การเช่าเครื่องดนตรี ----
+const RENTAL_ADMIN_TYPES = {
+  admin_new_rental:       r => `มีการเช่าเครื่องดนตรีใหม่ · ${r.confirm_code}`,
+  admin_rental_slip:      r => `คุณ${r.user_name} ส่งสลิปมัดจำแล้ว · รอตรวจ`,
+  admin_rental_cancelled: r => `คุณ${r.user_name} ยกเลิกการเช่า`
+};
+
+async function notifyAdminsRental(type, rentalId) {
+  const makeTitle = RENTAL_ADMIN_TYPES[type];
+  if (!makeTitle) throw new Error('unknown admin rental notification type: ' + type);
+  const [[r]] = await db.query(
+    `SELECT r.*, u.name AS user_name, i.name AS instrument_name
+     FROM rentals r JOIN users u ON r.user_id = u.id JOIN instruments i ON r.instrument_id = i.id WHERE r.id = ?`,
+    [rentalId]
+  );
+  if (!r) return;
+  const title = makeTitle(r).slice(0, 150);
+  const body = [
+    type === 'admin_new_rental' ? `คุณ${r.user_name}` : r.confirm_code,
+    r.instrument_name,
+    `${thaiDate(r.start_date)} – ${thaiDate(r.end_date)}`,
+    `มัดจำ ${baht(r.deposit_amount)}`
+  ].join(' · ').slice(0, 500);
+  if (type === 'admin_rental_cancelled') await markRentalHandled(rentalId);
+  await db.query(
+    `INSERT INTO notifications (user_id, rental_id, type, title, body)
+     SELECT id, ?, ?, ?, ? FROM users WHERE role = 'admin' AND id <> ?`,
+    [rentalId, type, title, body, r.user_id]
+  );
+}
+
+function notifyAdminsRentalLater(type, rentalId) {
+  notifyAdminsRental(type, rentalId).catch(err => console.error('Admin rental notify failed:', err.message));
+}
+
+function markRentalHandled(rentalId) {
+  return db.query(
+    "UPDATE notifications SET read_at = NOW() WHERE rental_id = ? AND type LIKE 'admin\\_%' AND read_at IS NULL",
+    [rentalId]
+  ).catch(err => console.error('Admin rental mark-read failed:', err.message));
+}
+
+module.exports = {
+  notifyAdmins, notifyAdminsLater, markBookingHandled, ADMIN_TYPES,
+  notifyAdminsRentalLater, markRentalHandled
+};

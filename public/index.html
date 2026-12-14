@@ -11,19 +11,53 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="DD Music" />
+  <!-- ฟอนต์ไทยอ่านง่าย (โหลดไม่ได้ก็ใช้ฟอนต์ของเครื่องแทน) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="css/style.css" />
+  <!-- ใช้สีธีมที่จำไว้ทันทีก่อนวาดหน้า (กันสีเดิมกะพริบ) — ค่าจริงโหลดจาก /api/config อีกครั้ง -->
+  <script>
+    try {
+      var tv = JSON.parse(localStorage.getItem('themeVars') || 'null');
+      if (tv) for (var k in tv) if (/^--(brand|bg)/.test(k)) document.documentElement.style.setProperty(k, tv[k]);
+    } catch (e) {}
+  </script>
 </head>
 <body>
 
   <a class="skip-link" href="#main">ข้ามไปเนื้อหาหลัก</a>
 
   <!-- Navbar -->
+  <!-- เมนูหลัก: คอม = แถบด้านซ้ายเรียงลงมา (แบ่งกลุ่ม) · แท็บเล็ต = แถบไอคอนแคบ · มือถือ = แถบล่างจอ -->
   <header class="navbar">
-    <a class="logo" href="#home" aria-label="DD MUSIC หน้าหลัก">🎵 DD MUSIC</a>
+    <a class="logo" href="#home" aria-label="DD MUSIC หน้าหลัก"><span class="logo-mark" aria-hidden="true">♪</span><span class="logo-text">DD MUSIC</span></a>
     <nav class="nav-links" id="nav-links" aria-label="เมนูหลัก">
-      <a href="#home" data-nav="home"><span class="nav-ico" aria-hidden="true">🎵</span><span>จองห้อง</span></a>
-      <a href="#history" data-nav="history" id="nav-history"><span class="nav-ico" aria-hidden="true">🗓️</span><span>การจองของฉัน</span><span class="nav-dot" id="nav-pending" hidden></span></a>
-      <a href="#admin" data-nav="admin" id="nav-admin" hidden><span class="nav-ico" aria-hidden="true">🛠️</span><span>ผู้ดูแล</span></a>
+      <span class="nav-group" aria-hidden="true">บริการ</span>
+      <a href="#home" data-nav="home"><span class="nav-ico" aria-hidden="true">🎵</span><span class="nav-label" data-short="จองห้อง">จองห้องซ้อม</span></a>
+      <a href="#rentals" data-nav="rentals"><span class="nav-ico" aria-hidden="true">🎸</span><span class="nav-label" data-short="เช่าเครื่อง">เช่าเครื่องดนตรี</span><span class="nav-dot" id="nav-rent-pending" hidden></span></a>
+      <a href="#contact" data-nav="contact"><span class="nav-ico" aria-hidden="true">📞</span><span class="nav-label" data-short="ติดต่อ">ติดต่อเรา</span></a>
+      <span class="nav-group" aria-hidden="true">ของฉัน</span>
+      <a href="#history" data-nav="history" id="nav-history"><span class="nav-ico" aria-hidden="true">🗓️</span><span class="nav-label">การจองของฉัน</span><span class="nav-dot" id="nav-pending" hidden></span></a>
+      <a href="#rentals/my" class="side-only" id="nav-my-rentals"><span class="nav-ico" aria-hidden="true">🧾</span><span class="nav-label">การเช่าของฉัน</span></a>
+      <a href="#admin" data-nav="admin" id="nav-admin" class="mobile-only" hidden><span class="nav-ico" aria-hidden="true">🛠️</span><span class="nav-label">ผู้ดูแล</span></a>
+
+      <!-- เมนูผู้ดูแล (เฉพาะแอดมิน) — แทนแท็บด้านบนของหน้าแอดมินบนจอใหญ่ -->
+      <div class="nav-admin-group" id="nav-admin-group" hidden>
+        <span class="nav-group" aria-hidden="true">งานประจำวัน</span>
+        <a href="#admin" data-admin-tab="overview"><span class="nav-ico" aria-hidden="true">📊</span><span class="nav-label">ภาพรวม</span></a>
+        <a href="#admin" data-admin-tab="bookings"><span class="nav-ico" aria-hidden="true">📋</span><span class="nav-label">การจองห้อง</span><span class="nav-dot" id="side-count-bookings" hidden></span></a>
+        <a href="#admin" data-admin-tab="rentals"><span class="nav-ico" aria-hidden="true">🤝</span><span class="nav-label">การเช่า</span><span class="nav-dot" id="side-count-rentals" hidden></span></a>
+        <span class="nav-group" aria-hidden="true">จัดการข้อมูล</span>
+        <a href="#admin" data-admin-tab="instruments"><span class="nav-ico" aria-hidden="true">🎸</span><span class="nav-label">เครื่องดนตรี</span></a>
+        <a href="#admin" data-admin-tab="rooms"><span class="nav-ico" aria-hidden="true">🚪</span><span class="nav-label">ห้องซ้อม</span></a>
+        <a href="#admin" data-admin-tab="users"><span class="nav-ico" aria-hidden="true">👥</span><span class="nav-label">สมาชิก</span></a>
+        <span class="nav-group" aria-hidden="true">ตั้งค่าและรายงาน</span>
+        <a href="#admin" data-admin-tab="payimg"><span class="nav-ico" aria-hidden="true">💳</span><span class="nav-label">รับเงิน / QR</span></a>
+        <a href="#admin" data-admin-tab="popup"><span class="nav-ico" aria-hidden="true">🖼️</span><span class="nav-label">ป๊อปอัป</span></a>
+        <a href="#admin" data-admin-tab="site"><span class="nav-ico" aria-hidden="true">🎨</span><span class="nav-label">ติดต่อและธีมสี</span></a>
+        <a href="#admin" data-admin-tab="report"><span class="nav-ico" aria-hidden="true">📈</span><span class="nav-label">รายงาน</span></a>
+      </div>
     </nav>
     <div class="nav-user">
       <a href="#login" class="btn-primary btn-sm" id="btn-login">เข้าสู่ระบบ</a>
@@ -49,6 +83,7 @@
         <div class="dropdown" id="user-dropdown" hidden>
           <div class="dropdown-head"><b id="dd-name"></b><span id="dd-email"></span></div>
           <a href="#history">การจองของฉัน</a>
+          <a href="#rentals/my">การเช่าของฉัน</a>
           <a href="#change-password">เปลี่ยนรหัสผ่าน</a>
           <button type="button" id="btn-logout" onclick="logout()">ออกจากระบบ</button>
         </div>
@@ -62,8 +97,14 @@
   <div id="page-home" class="page">
     <section class="hero">
       <div class="hero-notes" aria-hidden="true"><span>♪</span><span>♫</span><span>♩</span><span>♬</span><span>♪</span><span>♫</span></div>
+      <span class="hero-eyebrow">DD MUSIC · ห้องซ้อมดนตรี</span>
       <h1>จองห้องซ้อมดนตรี<br>ง่าย ๆ ใน 3 ขั้นตอน</h1>
       <p id="hero-hours">เลือกวัน เลือกห้อง เลือกเวลา แล้วโอนเงินแนบสลิป — ทราบผลทางหน้า "การจองของฉัน"</p>
+      <ul class="hero-points">
+        <li>เห็นห้องว่างทันที</li>
+        <li>จ่ายผ่าน QR พร้อมเพย์</li>
+        <li><a href="#rentals">มีเครื่องดนตรีให้เช่า ›</a></li>
+      </ul>
     </section>
 
     <div class="container booking-flow">
@@ -300,24 +341,85 @@
     </div>
   </div>
 
+  <!-- ==================== RENTALS: เช่าเครื่องดนตรี ==================== -->
+  <div id="page-rentals" class="page">
+    <div class="container booking-flow">
+      <div class="page-head">
+        <h2>เช่าเครื่องดนตรี</h2>
+        <button type="button" class="btn-ghost btn-sm" id="rent-my-link" onclick="scrollToMyRentals()" hidden>การเช่าของฉัน ↓</button>
+      </div>
+      <p class="rent-rules" id="rent-rules">เช่าเป็นรายวัน · โอน<b>มัดจำ</b>เพื่อยืนยันการจอง · ชำระค่าเช่าที่ร้านวันรับเครื่อง · ได้มัดจำคืนเมื่อคืนเครื่องครบและสภาพดี</p>
+
+      <section class="step-card" aria-labelledby="rent-step1">
+        <div class="step-head">
+          <span class="step-num done" aria-hidden="true">1</span>
+          <h2 id="rent-step1">เลือกวันรับและวันคืน</h2>
+          <span class="step-sub" id="rent-days-label"></span>
+        </div>
+        <div class="step-fields">
+          <label class="form-field date-other">
+            <span class="form-label">วันรับเครื่อง</span>
+            <input type="date" id="rent-start" class="field" />
+          </label>
+          <label class="form-field date-other">
+            <span class="form-label">วันคืนเครื่อง</span>
+            <input type="date" id="rent-end" class="field" />
+          </label>
+        </div>
+        <p class="form-error-inline" id="rent-date-err" role="alert"></p>
+      </section>
+
+      <section class="step-card" aria-labelledby="rent-step2">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">2</span>
+          <h2 id="rent-step2">เลือกเครื่องดนตรี</h2>
+        </div>
+        <div class="chips" id="rent-cats" role="group" aria-label="กรองตามหมวดหมู่"></div>
+        <div class="rooms-grid inst-grid" id="inst-grid"><p class="loading">กำลังโหลด…</p></div>
+      </section>
+
+      <section class="my-rentals" id="my-rentals-section" aria-labelledby="my-rentals-title">
+        <div class="page-head">
+          <h2 id="my-rentals-title">การเช่าของฉัน</h2>
+        </div>
+        <div id="my-rentals" aria-live="polite"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ==================== CONTACT: ติดต่อเรา ==================== -->
+  <div id="page-contact" class="page">
+    <div class="container">
+      <div class="page-head">
+        <h2>ติดต่อเรา</h2>
+      </div>
+      <p class="contact-lead">สอบถามห้องว่าง เลื่อน/ยกเลิกการจอง หรือเรื่องเช่าเครื่องดนตรี — ติดต่อร้านได้ทุกช่องทางด้านล่าง</p>
+      <div class="contact-grid" id="contact-list" aria-live="polite"><p class="loading">กำลังโหลด…</p></div>
+    </div>
+  </div>
+
   <!-- ==================== ADMIN ==================== -->
   <div id="page-admin" class="page">
     <div class="admin-shell">
       <header class="admin-header">
         <div>
-          <h2>แผงควบคุมผู้ดูแล</h2>
-          <p class="admin-sub" id="admin-updated">กำลังโหลดข้อมูล…</p>
+          <p class="admin-crumb">ผู้ดูแลระบบ <span aria-hidden="true">›</span> <span id="admin-crumb-group">งานประจำวัน</span></p>
+          <h2 id="admin-title">ภาพรวม</h2>
+          <p class="admin-sub"><span id="admin-desc"></span> <span class="admin-updated" id="admin-updated">กำลังโหลดข้อมูล…</span></p>
         </div>
-        <button class="btn-ghost" id="admin-refresh" onclick="loadAdmin()" title="โหลดข้อมูลล่าสุด">↻ รีเฟรช</button>
+        <button class="btn-ghost" id="admin-refresh" onclick="loadAdmin()" title="โหลดข้อมูลล่าสุด" aria-label="รีเฟรชข้อมูล"><span aria-hidden="true">↻</span><span class="btn-text"> รีเฟรช</span></button>
       </header>
 
       <div class="admin-tabs" role="tablist" aria-label="เมนูผู้ดูแล">
         <button role="tab" id="tab-overview" data-tab="overview" aria-controls="panel-overview">ภาพรวม</button>
         <button role="tab" id="tab-bookings" data-tab="bookings" aria-controls="panel-bookings">การจอง <span class="tab-count" id="tab-count-pending" hidden></span></button>
+        <button role="tab" id="tab-rentals"  data-tab="rentals"  aria-controls="panel-rentals">การเช่า <span class="tab-count" id="tab-count-rentals" hidden></span></button>
+        <button role="tab" id="tab-instruments" data-tab="instruments" aria-controls="panel-instruments">เครื่องดนตรี</button>
         <button role="tab" id="tab-rooms"    data-tab="rooms"    aria-controls="panel-rooms">ห้องซ้อม</button>
         <button role="tab" id="tab-users"    data-tab="users"    aria-controls="panel-users">สมาชิก</button>
         <button role="tab" id="tab-popup"    data-tab="popup"    aria-controls="panel-popup">ป๊อปอัป</button>
         <button role="tab" id="tab-payimg"   data-tab="payimg"   aria-controls="panel-payimg">รับเงิน / QR</button>
+        <button role="tab" id="tab-site"     data-tab="site"     aria-controls="panel-site">ติดต่อและธีมสี</button>
         <button role="tab" id="tab-report"   data-tab="report"   aria-controls="panel-report">รายงาน</button>
       </div>
 
@@ -355,6 +457,28 @@
         </div>
         <p class="result-count" id="booking-count" aria-live="polite"></p>
         <div id="admin-bookings"><p class="loading">กำลังโหลด…</p></div>
+      </section>
+
+      <!-- การเช่าเครื่องดนตรี -->
+      <section class="admin-panel" id="panel-rentals" role="tabpanel" aria-labelledby="tab-rentals" hidden>
+        <div class="stats-row" id="rental-stats"></div>
+        <div class="toolbar">
+          <div class="chips" id="rental-chips" role="group" aria-label="กรองตามสถานะ"></div>
+          <div class="toolbar-right">
+            <input type="search" id="rental-search" class="field" placeholder="ค้นหา รหัส / ชื่อ / เบอร์ / เครื่อง" aria-label="ค้นหาการเช่า" />
+          </div>
+        </div>
+        <p class="result-count" id="rental-count" aria-live="polite"></p>
+        <div id="admin-rentals"><p class="loading">กำลังโหลด…</p></div>
+      </section>
+
+      <!-- รายการเครื่องดนตรี -->
+      <section class="admin-panel" id="panel-instruments" role="tabpanel" aria-labelledby="tab-instruments" hidden>
+        <div class="toolbar">
+          <p class="panel-hint">เปิด/ปิดให้เช่าได้จากสวิตช์ · ชื่อ ราคา มัดจำ และจำนวน กด "แก้ไข" — ลูกค้าเห็นการเปลี่ยนแปลงทันที (การเช่าที่มีอยู่แล้วคิดราคาเดิม)</p>
+          <button class="btn-primary btn-sm" onclick="openInstrumentDrawer()">＋ เพิ่มเครื่องดนตรี</button>
+        </div>
+        <div class="room-admin-grid" id="admin-instruments"><p class="loading">กำลังโหลด…</p></div>
       </section>
 
       <!-- ห้องซ้อม -->
@@ -454,6 +578,61 @@
         <div class="payimg-grid" id="pi-grid"><p class="loading">กำลังโหลด…</p></div>
       </section>
 
+      <!-- ช่องทางติดต่อ + สีธีม -->
+      <section class="admin-panel" id="panel-site" role="tabpanel" aria-labelledby="tab-site" hidden>
+        <div class="site-admin">
+          <form class="panel-card theme-card" id="theme-form" novalidate>
+            <div class="panel-card-head">
+              <h3>ธีมสีของเว็บ</h3>
+              <span class="cell-sub" id="theme-current"></span>
+            </div>
+            <p class="panel-hint">เลือกสีแล้วทั้งหน้าจะเปลี่ยนให้ดูทันที · กด <b>ใช้สีนี้</b> เพื่อให้ลูกค้าเห็นสีใหม่</p>
+            <div class="theme-swatches" id="theme-swatches" role="radiogroup" aria-label="สีธีมสำเร็จรูป"></div>
+            <div class="theme-custom">
+              <label class="theme-picker">
+                <input type="color" id="theme-color" aria-describedby="theme-hex-hint" />
+                <span>เลือกสีเอง</span>
+              </label>
+              <label class="form-field theme-hex">
+                <span class="sr-only">รหัสสี</span>
+                <input type="text" id="theme-hex" class="field" maxlength="7" spellcheck="false" autocomplete="off" placeholder="#5F56C9" aria-describedby="theme-hex-hint theme-err" />
+              </label>
+            </div>
+            <p class="form-hint" id="theme-hex-hint">ใส่รหัสสีแบบ #RRGGBB ได้ · สีที่อ่อนเกินไปจะถูกปรับให้เข้มขึ้นเล็กน้อย เพื่อให้อ่านตัวหนังสือบนปุ่มได้ชัด</p>
+
+            <div class="theme-preview" aria-label="ตัวอย่างสี">
+              <div class="theme-preview-hero">จองห้องซ้อมดนตรี</div>
+              <div class="theme-preview-body">
+                <span class="btn-primary btn-sm" aria-hidden="true">ปุ่มหลัก</span>
+                <span class="chip active" aria-hidden="true">ตัวเลือกที่เลือก</span>
+                <span class="chip" aria-hidden="true">ตัวเลือก</span>
+                <span class="theme-preview-link">ลิงก์ ›</span>
+              </div>
+            </div>
+            <p class="theme-adjusted" id="theme-adjusted" hidden></p>
+            <p class="form-error-inline" id="theme-err" role="alert"></p>
+            <div class="theme-actions">
+              <button type="submit" class="btn-primary" id="theme-save" disabled>ใช้สีนี้</button>
+              <button type="button" class="btn-ghost" id="theme-cancel" hidden>ยกเลิก</button>
+              <button type="button" class="link-btn inline" id="theme-default">กลับเป็นสีเริ่มต้น</button>
+            </div>
+          </form>
+
+          <form class="panel-card contact-form" id="contact-form" novalidate>
+            <div class="panel-card-head">
+              <h3>ช่องทางติดต่อร้าน</h3>
+              <a href="#contact" class="cell-sub">ดูหน้า "ติดต่อเรา" ›</a>
+            </div>
+            <p class="panel-hint">แสดงในหน้า "ติดต่อเรา" ท้ายเว็บ และในการจองของลูกค้า · ช่องไหนเว้นว่างจะไม่แสดง</p>
+            <div class="contact-fields" id="contact-fields"></div>
+            <p class="form-error-inline" id="contact-err" role="alert"></p>
+            <div class="theme-actions">
+              <button type="submit" class="btn-primary" id="contact-save">บันทึกช่องทางติดต่อ</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
       <!-- รายงาน -->
       <section class="admin-panel report" id="panel-report" role="tabpanel" aria-labelledby="tab-report" hidden>
         <div class="report-head">
@@ -474,6 +653,17 @@
   </div>
 
   </main>
+
+  <!-- ท้ายเว็บ (หน้าของลูกค้า): ช่องทางติดต่อแบบย่อ -->
+  <footer class="site-footer" id="site-footer" hidden>
+    <div class="site-footer-inner">
+      <div class="site-footer-brand">
+        <b><span class="logo-mark sm" aria-hidden="true">♪</span> DD MUSIC</b>
+        <span id="footer-hours"></span>
+      </div>
+      <nav class="site-footer-links" id="footer-links" aria-label="ช่องทางติดต่อ"></nav>
+    </div>
+  </footer>
 
   <!-- Drawer: แก้ไขข้อมูล / ดูรายละเอียด (Admin) -->
   <div class="drawer-overlay" id="drawer" hidden>
@@ -533,8 +723,8 @@
       </div>
       <dl class="pay-summary">
         <div><dt>รหัสการจอง</dt><dd><b class="mono" id="pay-code"></b> <button type="button" class="link-btn inline" id="pay-copy">คัดลอก</button></dd></div>
-        <div id="pay-when-row"><dt>ห้อง / เวลา</dt><dd id="pay-when"></dd></div>
-        <div><dt>ยอดที่ต้องโอน</dt><dd><b class="pay-amount" id="pay-amount"></b></dd></div>
+        <div id="pay-when-row"><dt id="pay-when-label">ห้อง / เวลา</dt><dd id="pay-when"></dd></div>
+        <div><dt id="pay-amount-label">ยอดที่ต้องโอน</dt><dd><b class="pay-amount" id="pay-amount"></b></dd></div>
       </dl>
       <div class="pay-deadline" id="pay-deadline" role="timer"></div>
       <div class="pay-info" id="pay-info" hidden></div>
@@ -561,7 +751,7 @@
         <button class="btn-primary btn-block" id="slip-btn" onclick="uploadSlip()" disabled>ส่งสลิป</button>
         <button class="btn-ghost btn-block" onclick="closePayModal()">แนบสลิปภายหลัง</button>
       </div>
-      <p class="pay-note">แนบสลิปภายหลังได้ที่เมนู "การจองของฉัน" ก่อนหมดเวลา</p>
+      <p class="pay-note" id="pay-note">แนบสลิปภายหลังได้ที่เมนู "การจองของฉัน" ก่อนหมดเวลา</p>
     </div>
   </div>
 

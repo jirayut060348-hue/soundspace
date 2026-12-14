@@ -26,6 +26,9 @@ soundspace/
 │   ├── auth.js            ← /api/auth (register, login, me)
 │   ├── rooms.js           ← /api/rooms
 │   ├── bookings.js        ← /api/bookings
+│   ├── rentals.js         ← /api/rentals (เช่าเครื่องดนตรี ฝั่งลูกค้า)
+│   ├── adminRentals.js    ← /api/admin/rentals, /api/admin/instruments
+│   ├── adminSite.js       ← /api/admin/site-settings (ช่องทางติดต่อ + สีธีม)
 │   └── admin.js           ← /api/admin
 ├── scripts/               ← คำสั่ง npm run ... (สร้างฐานข้อมูล, ตั้งรหัสแอดมิน, จัดไฟล์ ฯลฯ)
 ├── public/                ← หน้าเว็บ (index.html, css/, js/, ไอคอน, manifest, sw.js)
@@ -200,6 +203,32 @@ npm start
 | PATCH | /api/admin/users/:id/password | รีเซ็ตรหัสผ่านผู้ใช้ | 👑 Admin |
 | GET  | /api/popup | ป๊อปอัปรูปภาพหน้าแรก (ปิดอยู่ = `{ enabled: false }`) | ❌ |
 | GET / PUT | /api/admin/popup | ดู / ตั้งค่าป๊อปอัป (multipart: image, enabled, remove_image) | 👑 Admin |
+| GET  | /api/rentals/instruments?start=&end= | เครื่องดนตรีให้เช่า + จำนวนที่ว่างในช่วงวันที่ | ❌ |
+| POST | /api/rentals | จองเช่า `{ instrument_id, start_date, end_date }` | ✅ |
+| GET  | /api/rentals/my | การเช่าของฉัน | ✅ |
+| POST | /api/rentals/:id/slip | แนบสลิปมัดจำ | ✅ |
+| PATCH | /api/rentals/:id/cancel | ยกเลิกเอง (ก่อนร้านยืนยันมัดจำ) | ✅ |
+| GET  | /api/admin/rentals | การเช่าทั้งหมด | 👑 Admin |
+| PATCH | /api/admin/rentals/:id/confirm · /pickup | ยืนยันมัดจำ (ร้านถือไว้) · ส่งมอบเครื่อง (เก็บค่าเช่า) | 👑 Admin |
+| PATCH | /api/admin/rentals/:id/return · /cancel | รับคืน / ยกเลิก + คืนมัดจำ `{ deduct, note }` | 👑 Admin |
+| POST / PATCH | /api/admin/instruments(/:id) | เพิ่ม / แก้ไขเครื่องดนตรี | 👑 Admin |
+| GET / PUT | /api/admin/site-settings | ช่องทางติดต่อร้าน + สีธีม `{ contact: {phone, line, facebook, instagram, email, address, map_url, hours}, theme_color }` | 👑 Admin |
+
+### 📞 ช่องทางติดต่อ และ 🎨 ธีมสี
+- แอดมินตั้งได้ที่ **หน้าแอดมิน › ติดต่อและธีมสี** (เก็บในตาราง `shop_settings`)
+- ช่องทางติดต่อ (โทร, LINE, Facebook, Instagram, อีเมล, ที่อยู่ + ลิงก์ Google Maps, เวลาทำการ) แสดงในหน้า **ติดต่อเรา** (`#contact`), ท้ายเว็บ และในการ์ดการจอง/การเช่า · ช่องที่เว้นว่างจะไม่แสดง
+- ถ้ายังไม่เคยบันทึกในหน้าเว็บ เบอร์โทร / LINE ใช้ค่า `SHOP_PHONE` / `SHOP_LINE` จาก `.env`
+- ธีมสี: เลือกสีสำเร็จรูป หรือเลือกเอง (#RRGGBB) ทั้งเว็บเปลี่ยนให้ดูก่อน กด "ใช้สีนี้" จึงบันทึก · สีที่อ่อนเกินไปจะถูกปรับให้เข้มขึ้นจนตัวหนังสือสีขาวบนปุ่มอ่านได้ (contrast ≥ 4.5:1)
+- สีหลักใน `public/css/style.css` เป็นตัวแปร `--brand*` (ค่าเริ่มต้น = ม่วงเดิม)
+
+### 🎸 ระบบเช่าเครื่องดนตรี (เช่ารายวัน + มัดจำ)
+1. ลูกค้าเลือกวันรับ–วันคืน (เช่าได้ครั้งละไม่เกิน 30 วัน จองล่วงหน้าไม่เกิน 90 วัน — ตั้งใน `config/rentals.js`) แล้วกด "จองเช่า"
+2. ลูกค้าโอน **มัดจำ** แล้วแนบสลิปภายใน 30 นาที (ไม่แนบ = ยกเลิกอัตโนมัติ เหมือนการจองห้อง) · ถ้าตั้ง QR พร้อมเพย์ไว้ QR จะมียอดมัดจำให้
+3. แอดมินตรวจสลิป → **ยืนยันมัดจำ** (สถานะมัดจำ = ร้านถือไว้) → ลูกค้าได้รับแจ้งเตือน
+4. วันรับเครื่อง แอดมินเก็บ **ค่าเช่า** ที่ร้าน แล้วกด **ส่งมอบเครื่อง**
+5. ลูกค้าคืนเครื่อง แอดมินกด **รับคืน / คืนมัดจำ** — คืนเต็มจำนวน หรือหักบางส่วน/ทั้งหมด (ต้องใส่เหตุผล ลูกค้าเห็น) · คืนช้า ระบบคำนวณค่าเช่าวันที่เกินให้กดหักได้
+- ยกเลิกหลังยืนยันมัดจำแล้ว (เช่น ลูกค้าไม่มารับ) เลือกได้ว่าจะคืนมัดจำเท่าไร
+- จำนวนที่ว่างนับรายวันตาม "จำนวนที่มี" ของเครื่องนั้น · เครื่องที่ลูกค้ายังไม่คืน (เลยกำหนด) ถือว่าไม่ว่าง
 
 ---
 

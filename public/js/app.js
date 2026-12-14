@@ -45,6 +45,64 @@ const smoothScroll = el => el?.scrollIntoView({
   behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'
 });
 
+// ==================== THEME (สีหลักของเว็บ — แอดมินเลือกได้) ====================
+const DEFAULT_THEME = '#5F56C9';
+// [สี, ชื่อ, กลุ่ม] — โทนสบายตา = สีหม่น ความอิ่มตัวต่ำ ไม่แสบตาเวลาดูนาน ๆ
+const THEME_PRESETS = [
+  ['#557A66', 'เขียวเสจ', 'soft'], ['#4E6E8E', 'ฟ้าหม่น', 'soft'], ['#6E6399', 'ลาเวนเดอร์', 'soft'], ['#9A5468', 'กุหลาบหม่น', 'soft'],
+  ['#A35D45', 'ส้มดินเผา', 'soft'], ['#7D6250', 'มอคค่า', 'soft'], ['#5F6F45', 'เขียวมะกอก', 'soft'], ['#5B6770', 'เทาฟ้า', 'soft'],
+  ['#5F56C9', 'ม่วง (เริ่มต้น)', 'vivid'], ['#2563EB', 'น้ำเงิน', 'vivid'], ['#0E7C86', 'เขียวอมฟ้า', 'vivid'], ['#15803D', 'เขียว', 'vivid'],
+  ['#C2410C', 'ส้ม', 'vivid'], ['#C8333F', 'แดง', 'vivid'], ['#C2417F', 'ชมพู', 'vivid'], ['#8A5A2B', 'น้ำตาล', 'vivid'], ['#3F4656', 'เทาเข้ม', 'vivid']
+];
+const THEME_GROUPS = { soft: 'โทนสบายตา · แนะนำสำหรับดูนาน ๆ', vivid: 'โทนสด' };
+const THEME_VAR_NAMES = ['--brand', '--brand-dark', '--brand-deep', '--brand-g1', '--brand-g0', '--brand-light', '--brand-hover',
+  '--brand-soft', '--brand-line', '--brand-50', '--brand-tint', '--brand-wash', '--brand-rgb', '--brand-dark-rgb', '--bg'];
+const isHex = h => /^#[0-9a-f]{6}$/i.test(h || '');
+const hexToRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgbToHex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+const mixRgb = (c, to, t) => c.map((v, i) => v + (to[i] - v) * t);
+function luminance(c) {
+  const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+const contrastWithWhite = c => 1.05 / (luminance(c) + 0.05);
+
+// สีที่เลือก → ชุดสีทั้งหมดของเว็บ (เข้ม/อ่อน/พื้นจาง) · vars = null คือใช้สีเดิมใน CSS
+// สีที่อ่อนเกินไปจะถูกทำให้เข้มขึ้นจนตัวหนังสือสีขาวบนปุ่มอ่านได้ (contrast ≥ 4.5:1 ตาม WCAG)
+function themeVars(hex) {
+  hex = isHex(hex) ? hex.toUpperCase() : DEFAULT_THEME;
+  if (hex === DEFAULT_THEME) return { base: hex, vars: null };
+  const W = [255, 255, 255], K = [0, 0, 0];
+  let c = hexToRgb(hex);
+  for (let i = 0; i < 40 && contrastWithWhite(c) < 4.6; i++) c = mixRgb(c, K, 0.05);
+  const dark = mixRgb(c, K, 0.37);
+  const m = (to, t) => rgbToHex(mixRgb(c, to, t));
+  return {
+    base: rgbToHex(c),
+    vars: {
+      '--brand': rgbToHex(c), '--brand-dark': rgbToHex(dark), '--brand-deep': m(K, 0.26),
+      '--brand-g1': m(W, 0.12), '--brand-g0': m(W, 0.16), '--brand-light': m(W, 0.2), '--brand-hover': m(W, 0.3),
+      '--brand-soft': m(W, 0.5), '--brand-line': m(W, 0.65), '--brand-50': m(W, 0.9), '--brand-tint': m(W, 0.93),
+      '--brand-wash': m(W, 0.955),
+      // พื้นหลังหน้า: ขาวนวลอมสีธีมนิดเดียว — ไม่ขาวจ้า กลมกลืนกับสีที่เลือก
+      '--bg': rgbToHex(mixRgb([246, 245, 241], c, 0.045)),
+      '--brand-rgb': c.map(Math.round).join(', '), '--brand-dark-rgb': dark.map(Math.round).join(', ')
+    }
+  };
+}
+
+// ใส่สีให้ทั้งหน้า · persist = จำไว้ใช้ตอนเปิดเว็บครั้งหน้า (สคริปต์ใน <head> ใส่ให้ก่อนวาดหน้า)
+function applyTheme(hex, { persist = false } = {}) {
+  const { base, vars } = themeVars(hex);
+  const st = document.documentElement.style;
+  for (const k of THEME_VAR_NAMES) vars ? st.setProperty(k, vars[k]) : st.removeProperty(k);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', vars ? vars['--brand-light'] : '#7F77DD');
+  if (persist) {
+    try { vars ? localStorage.setItem('themeVars', JSON.stringify(vars)) : localStorage.removeItem('themeVars'); } catch { /* โหมดส่วนตัว */ }
+  }
+  return base;
+}
+
 // เรียก API: แนบ token ถ้ามี · แปลง error เป็นข้อความภาษาไทย (มี .status ไว้แยกกรณี)
 async function api(method, path, body) {
   const headers = {};
@@ -115,11 +173,76 @@ async function loadConfig() {
   CLOSE_HOUR = CFG.close_hour;
   byId('hero-hours').textContent =
     `เปิดทุกวัน ${hh(CFG.open_hour)}–${hh(CFG.close_hour)} น. · จองได้ครั้งละ 1–${CFG.max_duration_hrs} ชั่วโมง · โอนเงินแล้วแนบสลิปภายใน ${CFG.slip_deadline_minutes} นาที`;
-  const c = CFG.contact || {};
-  const contact = [c.phone && `โทร ${c.phone}`, c.line && `LINE ${c.line}`].filter(Boolean).join(' · ');
-  byId('login-contact').textContent = contact ? `(${contact})` : '';
+  // แอดมินกำลังลองสีอยู่ → ไม่ทับสีที่กำลังดูตัวอย่าง
+  if (!themePreviewing()) applyTheme(CFG.theme_color, { persist: true });
+  renderContact();
   if (currentPage === 'forgot-password') applyForgotMailState();
   renderDateStrip();
+}
+
+// ==================== CONTACT (ช่องทางติดต่อร้าน) ====================
+const openHoursText = () => `ทุกวัน ${hh(CFG.open_hour)}–${hh(CFG.close_hour)} น.`;
+const httpHref = u => (/^https?:\/\//i.test(u || '') ? u : '');
+const lineHref = id => id.startsWith('@')
+  ? 'https://line.me/R/ti/p/' + encodeURIComponent(id)
+  : 'https://line.me/ti/p/~' + encodeURIComponent(id);
+
+// ช่องทางที่ร้านตั้งไว้ → รายการพร้อมลิงก์ (ช่องว่าง = ไม่แสดง)
+function contactChannels(c = CFG.contact || {}) {
+  const list = [];
+  if (c.phone) list.push({ key: 'phone', icon: '📞', label: 'โทรศัพท์', value: c.phone, href: 'tel:' + c.phone.replace(/[^\d+]/g, ''), action: 'โทรเลย' });
+  if (c.line) list.push({ key: 'line', icon: '💬', label: 'LINE', value: c.line, href: lineHref(c.line), action: 'เพิ่มเพื่อน' });
+  if (c.facebook) {
+    const url = httpHref(c.facebook) || 'https://www.facebook.com/' + encodeURIComponent(c.facebook);
+    const shown = httpHref(c.facebook) ? c.facebook.replace(/^https?:\/\/(www\.|m\.)?/i, '').replace(/\/$/, '') : c.facebook;
+    list.push({ key: 'facebook', icon: '📘', label: 'Facebook', value: shown, href: url, action: 'เปิดเพจ' });
+  }
+  if (c.instagram) list.push({ key: 'instagram', icon: '📷', label: 'Instagram', value: '@' + c.instagram, href: 'https://www.instagram.com/' + encodeURIComponent(c.instagram), action: 'ดูโปรไฟล์' });
+  if (c.email) list.push({ key: 'email', icon: '✉️', label: 'อีเมล', value: c.email, href: 'mailto:' + c.email, action: 'ส่งอีเมล' });
+  if (c.address || httpHref(c.map_url)) {
+    list.push({ key: 'address', icon: '📍', label: 'ที่ตั้งร้าน', value: c.address || 'ดูตำแหน่งร้านบนแผนที่', href: httpHref(c.map_url), action: 'เปิดแผนที่' });
+  }
+  return list;
+}
+
+// ข้อความสั้นในการ์ดการจอง/การเช่า: "โทร 08x · LINE @xx" เป็นลิงก์กดได้
+function contactInlineHtml() {
+  const parts = contactChannels().filter(ch => ch.key === 'phone' || ch.key === 'line')
+    .map(ch => `<a href="${esc(ch.href)}"${ch.key === 'line' ? ' target="_blank" rel="noopener"' : ''}>${ch.key === 'phone' ? 'โทร' : 'LINE'} ${esc(ch.value)}</a>`);
+  return parts.length ? ' ' + parts.join(' · ') : ' (<a href="#contact">ดูช่องทางติดต่อ</a>)';
+}
+
+function renderContact() {
+  const c = CFG.contact || {};
+  const channels = contactChannels(c);
+  const hours = c.hours || openHoursText();
+
+  // หน้าลืมรหัสผ่าน
+  const short = [c.phone && `โทร ${c.phone}`, c.line && `LINE ${c.line}`].filter(Boolean).join(' · ');
+  byId('login-contact').textContent = short ? `(${short})` : '';
+
+  // หน้า "ติดต่อเรา"
+  const card = ch => `
+    <article class="contact-card">
+      <span class="contact-ico" aria-hidden="true">${ch.icon}</span>
+      <div class="contact-body">
+        <span class="contact-label">${esc(ch.label)}</span>
+        <b class="contact-value">${esc(ch.value)}</b>
+      </div>
+      ${ch.href ? `<a class="btn-primary btn-sm contact-go" href="${esc(ch.href)}"${ch.key === 'phone' || ch.key === 'email' ? '' : ' target="_blank" rel="noopener"'}
+          aria-label="${esc(ch.action + ' ' + ch.label)}">${esc(ch.action)}</a>` : ''}
+    </article>`;
+  byId('contact-list').innerHTML = (channels.length
+    ? channels.map(card).join('')
+    : emptyState('📭', 'ร้านยังไม่ได้ใส่ช่องทางติดต่อ', 'แวะมาที่ร้านได้ตามเวลาทำการด้านล่าง'))
+    + card({ key: 'hours', icon: '🕘', label: 'เวลาทำการ', value: hours });
+
+  // ท้ายเว็บ
+  byId('footer-hours').textContent = 'เปิด' + hours.replace(/^เปิด/, '');
+  byId('footer-links').innerHTML = channels.map(ch => ch.href
+    ? `<a href="${esc(ch.href)}"${ch.key === 'phone' || ch.key === 'email' ? '' : ' target="_blank" rel="noopener"'}><span aria-hidden="true">${ch.icon}</span> ${esc(ch.key === 'address' ? 'แผนที่ร้าน' : ch.value)}</a>`
+    : `<span><span aria-hidden="true">${ch.icon}</span> ${esc(ch.value)}</span>`).join('')
+    + `<a href="#contact" class="footer-more">ช่องทางติดต่อทั้งหมด ›</a>`;
 }
 
 // เปิดเว็บมาแล้วมี token เดิมค้างอยู่ → เช็กกับเซิร์ฟเวอร์ว่ายังใช้ได้ไหม และอัปเดตสิทธิ์ล่าสุด (เช่น ถูกตั้งเป็น admin)
@@ -135,6 +258,7 @@ async function refreshSession() {
     updateNavbar();
     if (currentPage === 'admin' && currentUser.role !== 'admin') showPage('home');
     loadMyBookings();
+    if (currentPage !== 'rentals') loadMyRentals();   // หน้าเช่าโหลดเองอยู่แล้ว
   } catch { /* เซิร์ฟเวอร์ปิดอยู่ ใช้ข้อมูลเดิมไปก่อน */ }
 }
 
@@ -145,12 +269,12 @@ if ('serviceWorker' in navigator) {
 }
 
 // ==================== ROUTING (#hash → ปุ่มย้อนกลับของเบราว์เซอร์ใช้ได้ / แชร์ลิงก์ได้) ====================
-const PAGES = ['home', 'login', 'register', 'change-password', 'forgot-password', 'reset-password', 'history', 'admin'];
+const PAGES = ['home', 'login', 'register', 'change-password', 'forgot-password', 'reset-password', 'history', 'rentals', 'contact', 'admin'];
 const AUTH_PAGES = ['login', 'register', 'change-password', 'forgot-password', 'reset-password'];
 const PAGE_TITLES = {
   home: 'จองห้องซ้อม', login: 'เข้าสู่ระบบ', register: 'สมัครสมาชิก',
   'change-password': 'เปลี่ยนรหัสผ่าน', 'forgot-password': 'ลืมรหัสผ่าน', 'reset-password': 'ตั้งรหัสผ่านใหม่',
-  history: 'การจองของฉัน', admin: 'ผู้ดูแล'
+  history: 'การจองของฉัน', rentals: 'เช่าเครื่องดนตรี', contact: 'ติดต่อเรา', admin: 'ผู้ดูแล'
 };
 const NEED_LOGIN = {
   history: 'เข้าสู่ระบบเพื่อดูการจองของคุณ',
@@ -202,6 +326,9 @@ async function route() {
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   document.title = `${PAGE_TITLES[name]} · DD MUSIC`;
+  if (name !== 'admin') revertThemePreview();
+  byId('site-footer').hidden = name === 'admin';
+  syncAdminNav();
   closeUserMenu();
   closeNotifPanel();
   if (changed) window.scrollTo(0, 0);
@@ -209,6 +336,7 @@ async function route() {
   if (name === 'home' && changed && roomsList.length) loadAvailability({ quiet: true });
   if (name === 'home') maybeShowSitePopup(); else closeSitePopup({ silent: true });
   if (name === 'history') loadHistory();
+  if (name === 'rentals') openRentalsPage(arg, changed);
   if (name === 'admin') loadAdmin();
   if (name === 'login') {
     byId('login-context').textContent = loginMsg;
@@ -254,6 +382,7 @@ function updateNavbar() {
   byId('btn-login').hidden = loggedIn;
   byId('user-menu').hidden = !loggedIn;
   byId('nav-admin').hidden = !(loggedIn && currentUser?.role === 'admin');
+  byId('nav-admin-group').hidden = byId('nav-admin').hidden;
   if (loggedIn) {
     const name = currentUser?.name || 'บัญชีของฉัน';
     byId('user-name').textContent = name;
@@ -292,6 +421,11 @@ function updatePendingDot() {
   dot.hidden = !n;
   dot.textContent = n;
   dot.title = n ? `มี ${n} รายการที่ยังไม่ได้แนบสลิป` : '';
+  const r = token ? RENT.my.filter(rentalNeedsSlip).length : 0;
+  const rdot = byId('nav-rent-pending');
+  rdot.hidden = !r;
+  rdot.textContent = r;
+  rdot.title = r ? `มี ${r} การเช่าที่ยังไม่ได้แนบสลิปมัดจำ` : '';
 }
 
 // ==================== การแจ้งเตือน (กระดิ่ง) ====================
@@ -305,7 +439,13 @@ const NOTIF_ICON = {
   booking_cancelled: '❌',
   admin_new_booking: '🎸',
   admin_slip_uploaded: '📎',
-  admin_user_cancelled: '↩️'
+  admin_user_cancelled: '↩️',
+  rental_confirmed: '✅',
+  rental_cancelled: '❌',
+  rental_returned: '💰',
+  admin_new_rental: '🎸',
+  admin_rental_slip: '📎',
+  admin_rental_cancelled: '↩️'
 };
 const isAdminNotice = n => String(n?.type || '').startsWith('admin_');
 
@@ -343,6 +483,7 @@ function announceNewNotifications() {
   localStorage.setItem(notifSeenKey(), Math.max(seen, ...NOTIF.items.map(n => Number(n.id))));
   if (!newOnes.length) return;
   if (currentPage === 'history') loadHistory();
+  if (newOnes.some(n => n.rental_id)) loadMyRentals();
 
   // ร้านยืนยันการจอง → เด้งป๊อปอัป "จองห้องสำเร็จแล้ว!" (เรื่องอื่นยังแจ้งด้วย toast เหมือนเดิม)
   const confirmed = newOnes.filter(n => n.type === 'booking_confirmed');
@@ -350,9 +491,11 @@ function announceNewNotifications() {
   const fresh = newOnes.filter(n => n.type !== 'booking_confirmed');
   if (!fresh.length) return;
   const forAdmin = fresh.some(isAdminNotice);
+  const allCancelled = fresh.every(n => /_cancelled$/.test(n.type));
   const msg = fresh.length === 1 ? fresh[0].title
-    : forAdmin ? `มีแจ้งเตือนใหม่ ${fresh.length} รายการ` : `ร้านยกเลิกการจองของคุณ ${fresh.length} รายการ`;
-  toast(msg, forAdmin ? 'info' : 'error', { label: 'ดูรายละเอียด', fn: () => openNotification(fresh[0].id) });
+    : forAdmin || !allCancelled ? `มีแจ้งเตือนใหม่ ${fresh.length} รายการ` : `ร้านยกเลิกการจอง/การเช่าของคุณ ${fresh.length} รายการ`;
+  const tone = forAdmin ? 'info' : fresh.some(n => /_cancelled$/.test(n.type)) ? 'error' : 'success';
+  toast(msg, tone, { label: 'ดูรายละเอียด', fn: () => openNotification(fresh[0].id) });
   // แอดมินเปิดหน้าจัดการอยู่ → ดึงข้อมูลใหม่ให้รายการจอง/คิวสลิปตรงกับแจ้งเตือน
   if (forAdmin && currentPage === 'admin') loadAdmin({ quiet: true });
 }
@@ -422,6 +565,19 @@ function openNotification(id) {
   document.querySelectorAll('.toast .toast-action').forEach(b => b.closest('.toast').remove());
   if (n) markNotificationsRead([n]);
   // แจ้งเตือนของแอดมิน → ไปหน้าจัดการ แล้วเปิดรายละเอียดการจองนั้น
+  if (isAdminNotice(n) && n.rental_id) {
+    ADMIN.openRentalAfterLoad = Number(n.rental_id);
+    sessionStorage.setItem('adminTab', 'rentals');
+    if (currentPage === 'admin') { setAdminTab('rentals'); loadAdmin({ quiet: true }); }
+    else showPage('admin');
+    return;
+  }
+  // แจ้งเตือนเรื่องการเช่าของลูกค้า → หน้าเช่าเครื่องดนตรี แล้วเลื่อนไปที่การเช่านั้น
+  if (n?.rental_id) {
+    RENT.focus = Number(n.rental_id);
+    showPage('rentals', 'my');
+    return;
+  }
   if (isAdminNotice(n)) {
     ADMIN.openAfterLoad = n.booking_id ? Number(n.booking_id) : null;
     if (currentPage === 'admin') loadAdmin({ quiet: true });
@@ -618,6 +774,7 @@ async function signIn(newToken, welcome) {
   localStorage.setItem('user', JSON.stringify(currentUser));
   updateNavbar();
   loadMyBookings();
+  loadMyRentals();
   toast(welcome.replace('{name}', currentUser.name));
   startNotifications();
   const dest = afterLogin && afterLogin !== 'login' ? afterLogin : 'home';
@@ -824,8 +981,10 @@ function logout({ quiet = false } = {}) {
   token = null;
   currentUser = null;
   myBookings = [];
+  RENT.my = [];
   HIST.filter = null;
   stopNotifications();
+  if (currentPage === 'rentals') renderMyRentals();
   localStorage.removeItem('token');
   localStorage.removeItem('user');
   updateNavbar();
@@ -1114,13 +1273,21 @@ async function submitBooking() {
 }
 
 // ==================== ชำระเงิน / แนบสลิป ====================
-const PAY = { id: null, code: '', price: null, deadline: 0, hasSlip: false, file: null, url: null, timer: null, fresh: false };
+const PAY = { id: null, code: '', price: null, deadline: 0, hasSlip: false, file: null, url: null, timer: null, fresh: false, kind: 'booking' };
 const SLIP_MIME = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+// หน้าต่างโอนเงินใช้ร่วมกัน: จองห้อง (จ่ายเต็ม) และเช่าเครื่องดนตรี (จ่ายมัดจำ)
+const payBase = () => (PAY.kind === 'rental' ? '/api/rentals' : '/api/bookings');
 
-function openPayModal({ id, code, price, createdAt, when = '', fresh = false, hasSlip = false }) {
-  Object.assign(PAY, { id, code, price, fresh, hasSlip, deadline: new Date(createdAt).getTime() + CFG.slip_deadline_minutes * 60000 });
-  byId('pay-kicker').textContent = fresh ? 'จองสำเร็จ · เหลือขั้นตอนสุดท้าย' : hasSlip ? 'ส่งสลิปใหม่' : 'แนบสลิปการโอนเงิน';
-  byId('pay-title').textContent = hasSlip ? 'เปลี่ยนรูปสลิป' : 'โอนเงินแล้วแนบสลิป';
+function openPayModal({ id, code, price, createdAt, when = '', fresh = false, hasSlip = false, kind = 'booking' }) {
+  Object.assign(PAY, { id, code, price, fresh, hasSlip, kind, deadline: new Date(createdAt).getTime() + CFG.slip_deadline_minutes * 60000 });
+  const rental = kind === 'rental';
+  byId('pay-kicker').textContent = fresh ? (rental ? 'จองเช่าสำเร็จ · เหลือขั้นตอนสุดท้าย' : 'จองสำเร็จ · เหลือขั้นตอนสุดท้าย') : hasSlip ? 'ส่งสลิปใหม่' : 'แนบสลิปการโอนเงิน';
+  byId('pay-title').textContent = hasSlip ? 'เปลี่ยนรูปสลิป' : rental ? 'โอนมัดจำแล้วแนบสลิป' : 'โอนเงินแล้วแนบสลิป';
+  byId('pay-when-label').textContent = rental ? 'เครื่อง / วันที่' : 'ห้อง / เวลา';
+  byId('pay-amount-label').textContent = rental ? 'มัดจำที่ต้องโอน' : 'ยอดที่ต้องโอน';
+  byId('pay-note').textContent = rental
+    ? 'แนบสลิปภายหลังได้ที่ "การเช่าของฉัน" ก่อนหมดเวลา · ค่าเช่าชำระที่ร้านวันรับเครื่อง'
+    : 'แนบสลิปภายหลังได้ที่เมนู "การจองของฉัน" ก่อนหมดเวลา';
   byId('pay-code').textContent = code;
   byId('pay-amount').textContent = price != null ? baht(price) : '—';
   byId('pay-when').textContent = when;
@@ -1199,7 +1366,9 @@ async function loadPayQr(bookingId) {
   box.hidden = true;
   box.innerHTML = '';
   let d;
-  try { d = await api('GET', `/api/bookings/${encodeURIComponent(bookingId)}/promptpay-qr`); } catch { return; }
+  const base = payBase();
+  try { d = await api('GET', `${base}/${encodeURIComponent(bookingId)}/promptpay-qr`); } catch { return; }
+  if (base !== payBase()) return;
   if (PAY.id !== bookingId || !d?.enabled) return;   // ผู้ใช้ปิด/เปิดการจองอื่นไปแล้ว
   box.innerHTML = `
     <div class="pay-qr-head"><span class="pp-mark" aria-hidden="true">PromptPay</span> สแกนจ่ายด้วยแอปธนาคาร</div>
@@ -1271,8 +1440,14 @@ async function uploadSlip() {
   btn.disabled = true;
   btn.textContent = 'กำลังส่ง…';
   try {
-    await api('POST', `/api/bookings/${encodeURIComponent(PAY.id)}/slip`, form);
+    await api('POST', `${payBase()}/${encodeURIComponent(PAY.id)}/slip`, form);
     closePayModal({ silent: true });
+    if (PAY.kind === 'rental') {
+      toast(PAY.hasSlip ? 'เปลี่ยนสลิปมัดจำเรียบร้อยแล้ว' : 'ส่งสลิปมัดจำแล้ว รอร้านตรวจสอบและยืนยัน');
+      RENT.focus = PAY.id;
+      showPage('rentals', 'my');
+      return;
+    }
     if (PAY.hasSlip) { toast('เปลี่ยนสลิปเรียบร้อยแล้ว'); loadHistory(); }
     else showPaidSuccess();
     loadMyBookings();
@@ -1291,8 +1466,9 @@ function closePayModal({ silent = false } = {}) {
   clearInterval(PAY.timer);
   if (PAY.url) { URL.revokeObjectURL(PAY.url); PAY.url = null; }
   if (!silent && !PAY.hasSlip && PAY.deadline > Date.now())
-    toast(`อย่าลืมแนบสลิปภายใน ${fmtClock(PAY.deadline)} น. ที่เมนู "การจองของฉัน"`, 'info');
+    toast(`อย่าลืมแนบสลิปภายใน ${fmtClock(PAY.deadline)} น. ที่${PAY.kind === 'rental' ? ' "การเช่าของฉัน"' : 'เมนู "การจองของฉัน"'}`, 'info');
   if (currentPage === 'history') loadHistory();
+  if (currentPage === 'rentals') loadMyRentals();
 }
 
 // หน้า "ส่งสลิปสำเร็จ" → นับถอยหลังแล้วพาไปหน้าการจองของฉันให้เอง
@@ -1457,7 +1633,6 @@ function historyCard(b) {
   const phase = phaseOf(b);
   const dt = new Date(b.booking_date + 'T00:00:00');
   const slip = safeSlipUrl(b.slip_url);
-  const c = CFG.contact || {};
   const actions = [];
   if (needsSlip(b)) actions.push(`<button class="btn-primary btn-sm" onclick="payFor(${id})">แนบสลิป</button>`);
   if (slip) actions.push(`<button class="btn-ghost btn-sm" onclick="viewSlip('${esc(slip)}')">ดูสลิป</button>`);
@@ -1465,7 +1640,7 @@ function historyCard(b) {
   if (b.status === 'pending' && !hasStarted(b)) actions.push(`<button class="btn-ghost btn-sm danger-text" onclick="cancelBooking(${id})">ยกเลิกการจอง</button>`);
   if (b.status === 'cancelled' || phase === 'past') actions.push(`<button class="btn-ghost btn-sm" onclick="bookAgain(${Number(b.room_id)}, ${Number(b.duration_hrs)})">จองห้องนี้อีกครั้ง</button>`);
   const contactLine = b.status === 'confirmed' && phase === 'upcoming'
-    ? `<p class="bc-help">ต้องการยกเลิกหรือเลื่อนเวลา กรุณาติดต่อร้าน${c.phone ? ` โทร ${esc(c.phone)}` : ''}${c.line ? ` · LINE ${esc(c.line)}` : ''}</p>` : '';
+    ? `<p class="bc-help">ต้องการยกเลิกหรือเลื่อนเวลา กรุณาติดต่อร้าน${contactInlineHtml()}</p>` : '';
   return `
     <article class="booking-card bc-${st.cls}" data-booking="${id}">
       <div class="bc-date" aria-hidden="true">
@@ -1530,6 +1705,350 @@ function bookAgain(roomId, dur) {
   showPage('home');
 }
 
+// ==================== เช่าเครื่องดนตรี ====================
+// ลูกค้าเลือกวันรับ–วันคืน → เลือกเครื่อง → โอนมัดจำแนบสลิป → ร้านยืนยัน (ถือมัดจำไว้) → รับเครื่อง จ่ายค่าเช่าที่ร้าน → คืนเครื่อง ได้มัดจำคืน
+const RENT = {
+  start: '', end: '', items: [], cat: 'all', seq: 0, loading: false, error: '',
+  my: [], myLoaded: false, myError: '', focus: null, resume: null
+};
+const INST_EMOJI = [
+  [/เบส|bass/i, '🎸'], [/กีตาร์|guitar|อูคูเลเล่|ukulele/i, '🎸'], [/คีย์บอร์ด|เปียโน|keyboard|piano|synth/i, '🎹'],
+  [/กลอง|คาฮอง|drum|cajon/i, '🥁'], [/ไมค์|ไมโครโฟน|mic/i, '🎤'], [/ไวโอลิน|เชลโล|violin|cello/i, '🎻'],
+  [/แซก|ทรัมเป็ต|ฟลุต|เป่า|sax|trumpet|flute/i, '🎷']
+];
+const instEmoji = (category, name) => (INST_EMOJI.find(([re]) => re.test(`${category || ''} ${name || ''}`)) || [null, '🎶'])[1];
+// รูปโปรไฟล์เครื่องดนตรี (อนุญาตเฉพาะไฟล์ในเว็บเราเอง) — ไม่มีรูปใช้ไอคอนแทน
+const safeInstImg = url => (/^\/uploads\/instrument\/[\w.-]+$/.test(url || '') ? url : null);
+const instPic = i => {
+  const img = safeInstImg(i.image_url);
+  return img ? `<img src="${esc(img)}" alt="" loading="lazy" />` : instEmoji(i.category, i.name);
+};
+// จำนวนวันเช่า นับรวมวันรับและวันคืน (ต้องตรงกับ config/rentals.js)
+const rentalDaysOf = (s, e) => Math.round((new Date(e + 'T00:00:00') - new Date(s + 'T00:00:00')) / 86400000) + 1;
+const rentalNeedsSlip = r => r.status === 'pending' && !r.slip_url && slipDeadlineMs(r) > Date.now();
+const unreadRentalNotice = id => NOTIF.items.filter(n => !n.read_at && Number(n.rental_id) === Number(id));
+const fmtDay = d => new Date(d + 'T00:00:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+
+document.addEventListener('DOMContentLoaded', () => {
+  byId('rent-start').addEventListener('change', e => { if (e.target.value) setRentDates(e.target.value, null); });
+  byId('rent-end').addEventListener('change', e => { if (e.target.value) setRentDates(null, e.target.value); });
+  byId('inst-grid').addEventListener('click', e => {
+    const b = e.target.closest('[data-rent]');
+    if (b && !b.disabled) reserveInstrument(Number(b.dataset.rent));
+  });
+  byId('rent-cats').addEventListener('click', e => {
+    const chip = e.target.closest('[data-cat]');
+    if (!chip) return;
+    RENT.cat = chip.dataset.cat;
+    renderInstruments();
+    playEnter(byId('inst-grid'));
+  });
+});
+
+function openRentalsPage(arg, changed) {
+  if (!RENT.start || RENT.start < localDateStr()) {
+    RENT.start = localDateStr();
+    RENT.end = addDaysStr(RENT.start, 1);
+  }
+  syncRentDates();
+  if (changed || !RENT.items.length) loadInstruments();
+  renderMyRentals();
+  // มี RENT.focus = renderMyRentals เลื่อนไปที่การเช่านั้นเอง · ไม่มี + มาจากลิงก์ #rentals/my = เลื่อนไปหัวข้อ "การเช่าของฉัน"
+  const focus = RENT.focus;
+  if (token) loadMyRentals().then(() => { if (!focus && arg === 'my') scrollToMyRentals(); });
+}
+
+function scrollToMyRentals() {
+  smoothScroll(byId('my-rentals-section'));
+}
+
+function setRentDates(start, end) {
+  const maxDays = CFG.max_rental_days || 30;
+  if (start) {
+    // เลื่อนวันรับ → คงจำนวนวันเช่าเดิมไว้ (สะดวกกว่าให้เลือกวันคืนใหม่ทุกครั้ง)
+    const days = RENT.start && RENT.end >= RENT.start ? rentalDaysOf(RENT.start, RENT.end) : 2;
+    RENT.start = start;
+    RENT.end = addDaysStr(start, Math.min(days, maxDays) - 1);
+  }
+  if (end) RENT.end = end;
+  syncRentDates();
+  loadInstruments();
+}
+
+// ค่าในช่องวันที่ + ขอบเขตที่เลือกได้ + ข้อความสรุป/ข้อผิดพลาด
+function syncRentDates() {
+  const today = localDateStr();
+  const maxDays = CFG.max_rental_days || 30, adv = CFG.max_rental_advance_days || 90;
+  const s = byId('rent-start'), e = byId('rent-end');
+  s.min = today; s.max = addDaysStr(today, adv); s.value = RENT.start;
+  e.min = RENT.start; e.max = addDaysStr(RENT.start, maxDays - 1); e.value = RENT.end;
+  const err = RENT.start < today ? 'วันรับเครื่องต้องเป็นวันนี้หรือหลังจากนี้'
+    : RENT.start > s.max ? `จองล่วงหน้าได้ไม่เกิน ${adv} วัน`
+    : RENT.end < RENT.start ? 'วันคืนต้องไม่ก่อนวันรับเครื่อง'
+    : rentalDaysOf(RENT.start, RENT.end) > maxDays ? `เช่าได้ครั้งละไม่เกิน ${maxDays} วัน` : '';
+  byId('rent-date-err').textContent = err;
+  byId('rent-days-label').textContent = err ? '' : `${fmtDay(RENT.start)} → ${fmtDay(RENT.end)} · ${rentalDaysOf(RENT.start, RENT.end)} วัน`;
+  return !err;
+}
+
+async function loadInstruments() {
+  const seq = ++RENT.seq;
+  const valid = syncRentDates();
+  RENT.loading = true;
+  RENT.error = '';
+  renderInstruments();
+  try {
+    const q = valid ? `?start=${RENT.start}&end=${RENT.end}` : '';
+    const items = await api('GET', '/api/rentals/instruments' + q);
+    if (seq !== RENT.seq) return;
+    RENT.items = items;
+    if (!valid) RENT.error = byId('rent-date-err').textContent;
+  } catch (e) {
+    if (seq !== RENT.seq) return;
+    RENT.error = e.message;
+  }
+  RENT.loading = false;
+  renderInstruments();
+  playEnter(byId('inst-grid'));
+  // เพิ่งเข้าสู่ระบบมาจากการกด "จองเช่า" → ทำต่อให้เลย
+  if (RENT.resume && token) {
+    const id = RENT.resume;
+    RENT.resume = null;
+    reserveInstrument(id);
+  }
+}
+
+function renderInstruments() {
+  const grid = byId('inst-grid');
+  const cats = [...new Set(RENT.items.map(i => i.category).filter(Boolean))];
+  if (RENT.cat !== 'all' && !cats.includes(RENT.cat)) RENT.cat = 'all';
+  byId('rent-cats').innerHTML = cats.length > 1 ? [['all', 'ทั้งหมด'], ...cats.map(c => [c, c])].map(([k, label]) =>
+    `<button type="button" class="chip${RENT.cat === k ? ' active' : ''}" aria-pressed="${RENT.cat === k}" data-cat="${esc(k)}">${esc(label)}</button>`
+  ).join('') : '';
+
+  if (!RENT.items.length) {
+    grid.innerHTML = RENT.loading ? '<p class="loading">กำลังโหลด…</p>'
+      : RENT.error ? `<div class="inline-error">${esc(RENT.error)} <button class="btn-ghost btn-sm" onclick="loadInstruments()">ลองใหม่</button></div>`
+      : emptyState('🎸', 'ยังไม่มีเครื่องดนตรีให้เช่า', 'กรุณาติดต่อร้าน');
+    return;
+  }
+  const days = RENT.error ? 0 : rentalDaysOf(RENT.start, RENT.end);
+  const list = RENT.items.filter(i => RENT.cat === 'all' || i.category === RENT.cat);
+  grid.innerHTML = list.map((i, idx) => {
+    const id = Number(i.id), open = i.status === 'available';
+    const known = !RENT.loading && !RENT.error && i.free !== undefined;
+    const free = Number(i.free);
+    const [cls, label] = !open ? ['badge-busy', 'งดให้เช่า']
+      : !known ? ['badge-wait', RENT.loading ? 'กำลังเช็ก…' : 'เลือกวันก่อน']
+      : free < 1 ? ['badge-busy', 'เต็มช่วงนี้'] : ['badge-available', `ว่าง ${free} ชิ้น`];
+    const can = open && known && free > 0;
+    return `
+      <article class="room-card inst-card${can ? '' : ' unavailable'}">
+        <span class="room-emoji ${ROOM_COLORS[idx % ROOM_COLORS.length]}${safeInstImg(i.image_url) ? ' has-img' : ''}" aria-hidden="true">${instPic(i)}</span>
+        <span class="room-badge ${cls}">${label}</span>
+        <span class="room-body">
+          <b class="room-name">${esc(i.name)}</b>
+          <span class="room-meta">${esc(i.description || i.category || '')}</span>
+          <span class="room-price">${baht(i.price_per_day)} <small>/ วัน</small></span>
+          <span class="inst-deposit">มัดจำ ${baht(i.deposit)}</span>
+          ${can && days ? `<span class="inst-total">${days} วัน · ค่าเช่ารวม ${baht(Number(i.price_per_day) * days)}</span>` : ''}
+          <button type="button" class="btn-primary btn-sm inst-btn" data-rent="${id}" ${can ? '' : 'disabled'}
+                  aria-label="จองเช่า ${esc(i.name)}">${!open ? 'งดให้เช่า' : known && free < 1 ? 'เต็มแล้ว' : 'จองเช่า'}</button>
+        </span>
+      </article>`;
+  }).join('') || emptyState('🔍', 'ไม่มีเครื่องดนตรีในหมวดนี้');
+}
+
+async function reserveInstrument(id) {
+  const i = RENT.items.find(x => Number(x.id) === id);
+  if (!i) return;
+  if (!token) {
+    RENT.resume = id;
+    return needLogin('rentals', 'เข้าสู่ระบบเพื่อจองเช่าเครื่องดนตรี');
+  }
+  if (!syncRentDates()) return toast(byId('rent-date-err').textContent, 'error');
+  const days = rentalDaysOf(RENT.start, RENT.end);
+  const r = await askConfirm({
+    title: `จองเช่า ${i.name}?`,
+    message: `รับเครื่อง ${fmtDate(RENT.start)} · คืน ${fmtDate(RENT.end)} (${days} วัน)\n\n` +
+      `• มัดจำ ${baht(i.deposit)} — โอนตอนนี้ แล้วแนบสลิปภายใน ${CFG.slip_deadline_minutes} นาที\n` +
+      `• ค่าเช่า ${baht(Number(i.price_per_day) * days)} — ชำระที่ร้านวันรับเครื่อง\n` +
+      '• ได้มัดจำคืนเมื่อคืนเครื่องครบและสภาพดี (ชำรุด สูญหาย หรือคืนช้า ร้านหักจากมัดจำได้)',
+    confirmText: 'ยืนยันจองเช่า', cancelText: 'กลับ'
+  });
+  if (!r.ok) return;
+  try {
+    const res = await api('POST', '/api/rentals', { instrument_id: id, start_date: RENT.start, end_date: RENT.end });
+    loadInstruments();
+    loadMyRentals();
+    openPayModal({
+      id: res.rental_id, code: res.confirm_code, price: Number(res.deposit_amount), createdAt: Date.now(),
+      when: `${i.name} · ${fmtDay(RENT.start)} – ${fmtDay(RENT.end)} (${days} วัน)`, fresh: true, kind: 'rental'
+    });
+  } catch (e) {
+    toast(e.message, 'error');
+    if (e.status === 409) loadInstruments();
+  }
+}
+
+async function loadMyRentals() {
+  if (!token) { RENT.my = []; updatePendingDot(); return RENT.my; }
+  try {
+    RENT.my = await api('GET', '/api/rentals/my');
+    RENT.myError = '';
+  } catch (e) {
+    RENT.myError = e.message;
+  }
+  RENT.myLoaded = true;
+  updatePendingDot();
+  if (currentPage === 'rentals') renderMyRentals();
+  return RENT.my;
+}
+
+function renderMyRentals() {
+  byId('my-rentals-section').hidden = !token;
+  byId('rent-my-link').hidden = !token || !RENT.my.length;
+  if (!token) return;
+  const el = byId('my-rentals');
+  if (!RENT.myLoaded) { el.innerHTML = '<p class="loading">กำลังโหลด…</p>'; return; }
+  if (RENT.myError && !RENT.my.length) {
+    el.innerHTML = `<div class="inline-error">${esc(RENT.myError)} <button class="btn-ghost btn-sm" onclick="loadMyRentals()">ลองใหม่</button></div>`;
+    return;
+  }
+  if (!RENT.my.length) { el.innerHTML = emptyState('🎸', 'ยังไม่มีการเช่า', 'เลือกวันและเครื่องดนตรีด้านบนได้เลย'); return; }
+  // ที่ต้องทำอะไรต่อขึ้นก่อน แล้วตามด้วยที่จบแล้ว
+  const order = { pending: 0, picked_up: 1, reserved: 2, returned: 3, cancelled: 4 };
+  const list = [...RENT.my].sort((a, b) => (order[a.status] - order[b.status]) || b.start_date.localeCompare(a.start_date));
+  el.innerHTML = list.map(rentalCard).join('');
+  if (RENT.focus) {
+    const card = el.querySelector(`[data-rental="${Number(RENT.focus)}"]`);
+    RENT.focus = null;
+    if (card) {
+      card.classList.add('flash');
+      requestAnimationFrame(() => card.scrollIntoView({ block: 'center' }));
+    }
+  }
+  markNotificationsRead(list.flatMap(r => unreadRentalNotice(r.id)));
+}
+
+// สถานะในมุมของลูกค้า: อยู่ขั้นไหน · มัดจำอยู่ที่ไหน · ต้องทำอะไรต่อ
+function rentalStatus(r) {
+  const dep = baht(r.deposit_amount);
+  const deduct = Number(r.deposit_deduct);
+  const refund = baht(Number(r.deposit_amount) - deduct);
+  switch (r.status) {
+    case 'cancelled': {
+      const byShop = Number(r.cancelled_by_shop) === 1 || !!r.admin_note;
+      let note = !byShop ? 'ยกเลิกเอง หรือไม่ได้แนบสลิปมัดจำภายในเวลาที่กำหนด'
+        : r.admin_note ? `เหตุผลจากร้าน: ${r.admin_note}` : 'ร้านไม่ได้ระบุเหตุผล หากสงสัยกรุณาติดต่อร้าน';
+      if (r.deposit_status === 'refunded') note += ` · คืนมัดจำ ${refund}${deduct > 0 ? ` (หัก ${baht(deduct)})` : ''}`;
+      else if (r.deposit_status === 'forfeited') note += ` · ร้านหักมัดจำทั้งหมด ${dep}`;
+      else if (byShop && r.slip_url) note += ' · หากโอนมัดจำไปแล้ว กรุณาติดต่อร้านเรื่องการคืนเงิน';
+      return { cls: 'cancelled', label: byShop ? 'ร้านยกเลิก' : 'ยกเลิกแล้ว', note, tone: byShop ? 'warn' : '' };
+    }
+    case 'returned':
+      if (r.deposit_status === 'forfeited')
+        return { cls: 'done', label: 'คืนเครื่องแล้ว', tone: 'warn', note: `ร้านหักมัดจำทั้งหมด ${dep}${r.admin_note ? ` — ${r.admin_note}` : ''}` };
+      return {
+        cls: 'done', label: 'คืนเครื่องแล้ว', tone: deduct > 0 ? 'warn' : 'ok',
+        note: deduct > 0 ? `คืนมัดจำ ${refund} (หัก ${baht(deduct)}${r.admin_note ? ` — ${r.admin_note}` : ''})`
+          : `คืนมัดจำเต็มจำนวน ${dep} แล้ว ขอบคุณที่ใช้บริการ${r.admin_note ? ` · หมายเหตุ: ${r.admin_note}` : ''}`
+      };
+    case 'picked_up': {
+      const today = localDateStr();
+      if (r.end_date < today) return {
+        cls: 'rented', label: 'เลยกำหนดคืน', tone: 'warn',
+        note: `เลยกำหนดคืนมา ${rentalDaysOf(r.end_date, today) - 1} วัน กรุณานำเครื่องมาคืนโดยเร็ว — ร้านอาจหักค่าเช่าวันที่เกินจากมัดจำ`
+      };
+      return { cls: 'rented', label: 'กำลังเช่า', tone: '', note: `กำหนดคืน ${fmtDate(r.end_date)} · ร้านถือมัดจำ ${dep} ไว้ คืนให้เมื่อส่งเครื่องคืนครบ` };
+    }
+    case 'reserved':
+      return {
+        cls: 'confirmed', label: 'จองแล้ว · รอรับเครื่อง', tone: 'ok',
+        note: `มารับเครื่องที่ร้าน ${fmtDate(r.start_date)} · ชำระค่าเช่า ${baht(r.rent_price)} วันรับเครื่อง · ร้านได้รับมัดจำ ${dep} แล้ว`
+      };
+    default: {
+      if (r.slip_url) return { cls: 'review', label: 'รอร้านตรวจมัดจำ', note: 'ได้รับสลิปมัดจำแล้ว ร้านจะยืนยันให้โดยเร็วที่สุด', tone: '' };
+      const dl = slipDeadlineMs(r);
+      if (dl <= Date.now()) return { cls: 'pending', label: 'หมดเวลาชำระ', note: 'ไม่ได้แนบสลิปมัดจำภายในเวลา ระบบกำลังยกเลิกอัตโนมัติ', tone: 'warn' };
+      return { cls: 'pending', label: 'รอโอนมัดจำ', note: `โอนมัดจำ ${dep} แล้วแนบสลิปภายใน ${fmtClock(dl)} น. ไม่เช่นนั้นระบบจะยกเลิกอัตโนมัติ`, tone: 'warn' };
+    }
+  }
+}
+
+function rentalCard(r) {
+  const id = Number(r.id), st = rentalStatus(r), slip = safeSlipUrl(r.slip_url);
+  const dt = new Date(r.start_date + 'T00:00:00');
+  const actions = [];
+  if (rentalNeedsSlip(r)) actions.push(`<button class="btn-primary btn-sm" onclick="payRental(${id})">แนบสลิปมัดจำ</button>`);
+  if (slip) actions.push(`<button class="btn-ghost btn-sm" onclick="viewSlip('${esc(slip)}')">ดูสลิป</button>`);
+  if (r.status === 'pending' && slip) actions.push(`<button class="btn-ghost btn-sm" onclick="payRental(${id})">เปลี่ยนสลิป</button>`);
+  if (r.status === 'pending') actions.push(`<button class="btn-ghost btn-sm danger-text" onclick="cancelRental(${id})">ยกเลิกการเช่า</button>`);
+  if (r.status === 'returned' || r.status === 'cancelled') actions.push(`<button class="btn-ghost btn-sm" onclick="rentAgain(${Number(r.instrument_id)})">เช่าอีกครั้ง</button>`);
+  const contactLine = r.status === 'reserved' || r.status === 'picked_up'
+    ? `<p class="bc-help">ต้องการยกเลิก เลื่อนวัน หรือขยายเวลาเช่า กรุณาติดต่อร้าน${contactInlineHtml()}</p>` : '';
+  return `
+    <article class="booking-card bc-${st.cls}" data-rental="${id}">
+      <div class="bc-date" aria-hidden="true">
+        <span>${dt.toLocaleDateString('th-TH', { weekday: 'short' })}</span>
+        <b>${dt.getDate()}</b>
+        <span>${dt.toLocaleDateString('th-TH', { month: 'short', year: '2-digit' })}</span>
+      </div>
+      <div class="bc-main">
+        <div class="bc-top">
+          <h3><span aria-hidden="true">${instEmoji(r.category, r.instrument_name)}</span> ${esc(r.instrument_name)}${unreadRentalNotice(id).length ? ' <span class="news-tag new-alert">ใหม่</span>' : ''}</h3>
+          <span class="status-badge st-${st.cls}">${st.label}</span>
+        </div>
+        <p class="bc-when">รับ <b>${esc(fmtDate(r.start_date))}</b> → คืน <b>${esc(fmtDate(r.end_date))}</b> · ${Number(r.days)} วัน</p>
+        <p class="bc-meta">ค่าเช่า ${baht(r.rent_price)} · มัดจำ ${baht(r.deposit_amount)} · รหัส <span class="mono">${esc(r.confirm_code)}</span></p>
+        ${st.note ? `<p class="bc-note ${st.tone}">${esc(st.note)}</p>` : ''}
+        ${contactLine}
+        ${actions.length ? `<div class="bc-actions">${actions.join('')}</div>` : ''}
+      </div>
+    </article>`;
+}
+
+function payRental(id) {
+  const r = RENT.my.find(x => Number(x.id) === id);
+  if (!r) return;
+  openPayModal({
+    id: r.id, code: r.confirm_code, price: Number(r.deposit_amount), createdAt: r.created_at, kind: 'rental',
+    when: `${r.instrument_name} · ${fmtDay(r.start_date)} – ${fmtDay(r.end_date)} (${Number(r.days)} วัน)`, hasSlip: !!r.slip_url
+  });
+}
+
+async function cancelRental(id) {
+  const r = RENT.my.find(x => Number(x.id) === id);
+  if (!r) return;
+  const c = await askConfirm({
+    title: 'ยกเลิกการเช่านี้?',
+    message: `${r.instrument_name} · ${fmtDate(r.start_date)} – ${fmtDate(r.end_date)}\n` +
+      (r.slip_url ? 'คุณแนบสลิปมัดจำไว้แล้ว หากโอนเงินไปแล้วกรุณาติดต่อร้านเรื่องการคืนเงิน ' : '') +
+      'ยกเลิกแล้วย้อนกลับไม่ได้',
+    confirmText: 'ยกเลิกการเช่า', cancelText: 'ไม่ยกเลิก', danger: true
+  });
+  if (!c.ok) return;
+  try {
+    await api('PATCH', `/api/rentals/${encodeURIComponent(id)}/cancel`);
+    toast('ยกเลิกการเช่าแล้ว');
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+  loadMyRentals();
+  loadInstruments();
+}
+
+function rentAgain(instrumentId) {
+  RENT.cat = 'all';
+  renderInstruments();
+  const btn = byId('inst-grid').querySelector(`[data-rent="${Number(instrumentId)}"]`);
+  smoothScroll(byId('inst-grid').closest('.step-card'));
+  if (btn) {
+    btn.closest('.inst-card').classList.add('flash');
+    btn.focus({ preventScroll: true });
+  } else toast('เครื่องดนตรีนี้ไม่มีให้เช่าแล้ว', 'info');
+}
+
 // ==================== ADMIN ====================
 // โครงหน้าแอดมิน: แท็บ (ภาพรวม / การจอง / ห้อง / สมาชิก / รายงาน)
 // แก้ไขข้อมูลในแผงด้านข้าง (drawer) · ผลการทำงานแจ้งด้วย toast · การกระทำที่ย้อนไม่ได้ถามยืนยันด้วยกล่องของเว็บเอง
@@ -1547,9 +2066,13 @@ const ADMIN = {
   bookingFilter: { status: 'pending', date: '', q: '' },
   bookingLimit: 25,
   userFilter: { role: 'all', q: '' },
-  openAfterLoad: null   // id การจองที่จะเปิดรายละเอียดหลังโหลดเสร็จ (มาจากกดแจ้งเตือน)
+  rentals: [], instruments: [],
+  rentalFilter: { status: 'active', q: '' },
+  rentalLimit: 25,
+  openAfterLoad: null,        // id การจองที่จะเปิดรายละเอียดหลังโหลดเสร็จ (มาจากกดแจ้งเตือน)
+  openRentalAfterLoad: null   // id การเช่าที่จะเปิดรายละเอียดหลังโหลดเสร็จ
 };
-const ADMIN_TABS = ['overview', 'bookings', 'rooms', 'users', 'popup', 'payimg', 'report'];
+const ADMIN_TABS = ['overview', 'bookings', 'rentals', 'instruments', 'rooms', 'users', 'popup', 'payimg', 'site', 'report'];
 const BOOKING_STATUS_TABS = [['all', 'ทั้งหมด'], ['pending', 'รอยืนยัน'], ['confirmed', 'ยืนยันแล้ว'], ['cancelled', 'ยกเลิก']];
 const USER_ROLE_TABS = [['all', 'ทั้งหมด'], ['user', 'สมาชิก'], ['admin', 'แอดมิน']];
 const CANCEL_PRESETS = ['สลิปไม่ชัด อ่านยอดเงินไม่ได้', 'ยอดเงินไม่ตรงกับราคา', 'ไม่พบยอดโอนเข้าบัญชี', 'ลูกค้าแจ้งขอยกเลิก', 'ห้องไม่พร้อมให้บริการ'];
@@ -1565,7 +2088,7 @@ async function adminApi(method, path, body) {
   try { res = await fetch(API + path, opts); }
   catch { throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || 'เกิดข้อผิดพลาด กรุณาลองใหม่');
+  if (!res.ok) throw Object.assign(new Error(data.message || 'เกิดข้อผิดพลาด กรุณาลองใหม่'), { status: res.status, field: data.field });
   return data;
 }
 
@@ -1749,6 +2272,11 @@ document.addEventListener('DOMContentLoaded', () => {
     ADMIN.userFilter.q = e.target.value.trim();
     renderUsers();
   }));
+  byId('rental-search').addEventListener('input', debounce(e => {
+    ADMIN.rentalFilter.q = e.target.value.trim();
+    ADMIN.rentalLimit = 25;
+    renderRentalsAdmin();
+  }));
 
   // drawer: จำว่ามีการแก้ไขในฟอร์ม + ตัวนับตัวอักษร
   const drawerBody = byId('drawer-body');
@@ -1797,6 +2325,43 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ---------- แท็บ ----------
+// ชื่อกลุ่ม / หัวข้อ / คำอธิบายสั้น ๆ ของแต่ละส่วน — แสดงที่หัวหน้าแอดมิน ให้รู้ว่าอยู่ตรงไหนและหน้านี้ทำอะไร
+const ADMIN_SECTIONS = {
+  overview:    ['งานประจำวัน', 'ภาพรวม', 'สิ่งที่ต้องทำวันนี้: สลิปรอตรวจ และตารางการใช้ห้อง'],
+  bookings:    ['งานประจำวัน', 'การจองห้อง', 'ตรวจสลิป ยืนยัน หรือยกเลิกการจองห้องซ้อม'],
+  rentals:     ['งานประจำวัน', 'การเช่าเครื่องดนตรี', 'ยืนยันมัดจำ → ส่งมอบเครื่อง → รับคืนและคืนมัดจำ'],
+  instruments: ['จัดการข้อมูล', 'เครื่องดนตรี', 'เพิ่ม แก้ไข ลบ เปลี่ยนรูป ราคาเช่า และมัดจำ'],
+  rooms:       ['จัดการข้อมูล', 'ห้องซ้อม', 'แก้ชื่อ ราคา อุปกรณ์ และเปิด/ปิดห้อง'],
+  users:       ['จัดการข้อมูล', 'สมาชิก', 'ดู แก้ไขข้อมูล และรีเซ็ตรหัสผ่านสมาชิก'],
+  payimg:      ['ตั้งค่าและรายงาน', 'รับเงิน / QR', 'QR พร้อมเพย์อัตโนมัติ และรูปในหน้าโอนเงิน'],
+  site:        ['ตั้งค่าและรายงาน', 'ติดต่อและธีมสี', 'ช่องทางติดต่อร้านที่ลูกค้าเห็น และสีหลักของเว็บ'],
+  popup:       ['ตั้งค่าและรายงาน', 'ป๊อปอัปหน้าแรก', 'รูปประกาศที่เด้งเมื่อลูกค้าเปิดเว็บ'],
+  report:      ['ตั้งค่าและรายงาน', 'รายงาน', 'สรุปรายได้และการใช้ห้องรายเดือน']
+};
+
+// เมนูผู้ดูแลในแถบซ้าย: อยู่หน้าแอดมินแล้ว = สลับส่วนเลย · อยู่หน้าอื่น = จำส่วนไว้แล้วเปิดหน้าแอดมิน
+document.addEventListener('DOMContentLoaded', () => {
+  byId('nav-admin-group').addEventListener('click', e => {
+    const a = e.target.closest('[data-admin-tab]');
+    if (!a) return;
+    e.preventDefault();
+    const tab = a.dataset.adminTab;
+    sessionStorage.setItem('adminTab', tab);
+    if (currentPage === 'admin') { setAdminTab(tab); window.scrollTo(0, 0); }
+    else showPage('admin');
+  });
+});
+
+function syncAdminNav() {
+  // แถบเมนูด้านซ้ายใช้เฉพาะหน้าผู้ดูแล — หน้าของลูกค้าใช้แถบด้านบนแบบเดิม
+  document.body.classList.toggle('side-nav', currentPage === 'admin');
+  document.querySelectorAll('[data-admin-tab]').forEach(a => {
+    const on = currentPage === 'admin' && a.dataset.adminTab === ADMIN.tab;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+
 function setAdminTab(tab, { focus = false } = {}) {
   if (!ADMIN_TABS.includes(tab)) tab = 'overview';
   ADMIN.tab = tab;
@@ -1808,11 +2373,189 @@ function setAdminTab(tab, { focus = false } = {}) {
     btn.tabIndex = on ? 0 : -1;
     byId('panel-' + t).hidden = !on;
   }
+  const [group, title, desc] = ADMIN_SECTIONS[tab];
+  byId('admin-crumb-group').textContent = group;
+  byId('admin-title').textContent = title;
+  byId('admin-desc').textContent = desc;
+  if (currentPage === 'admin') document.title = `${title} · ผู้ดูแล · DD MUSIC`;
+  syncAdminNav();
   if (focus) byId('tab-' + tab).focus();
   if (tab === 'report') loadMonthlyReport();
   if (tab === 'popup') loadPopupAdmin();
   if (tab === 'payimg') loadPayImagesAdmin();
+  if (tab === 'site') loadSiteAdmin(); else revertThemePreview();
 }
+
+// ---------- ติดต่อและธีมสี (แอดมิน) ----------
+const SITE = { saved: null, pick: null };   // saved = สีที่บันทึกแล้ว · pick = สีที่กำลังดูตัวอย่าง
+const themePreviewing = () => SITE.pick != null && SITE.saved != null && SITE.pick !== SITE.saved;
+const themeName = hex => THEME_PRESETS.find(([h]) => h === hex)?.[1] || hex;
+
+// ออกจากหน้าตั้งค่าโดยยังไม่กด "ใช้สีนี้" → กลับเป็นสีเดิม
+function revertThemePreview() {
+  if (!themePreviewing()) return;
+  SITE.pick = SITE.saved;
+  applyTheme(SITE.saved);
+  toast('ยังไม่ได้บันทึกสีใหม่ — กลับเป็นสีเดิมแล้ว', 'info');
+}
+
+const CONTACT_FORM = [
+  // [ชื่อ, ป้าย, ชนิดช่อง, ตัวอย่าง, ความยาวสูงสุด, คำแนะนำ]
+  ['phone', 'เบอร์โทร', 'tel', 'เช่น 081-234-5678', 30, ''],
+  ['line', 'LINE ID', 'text', 'เช่น @ddmusic', 40, 'LINE Official Account ขึ้นต้นด้วย @ · ลูกค้ากดแล้วเปิดหน้าเพิ่มเพื่อน'],
+  ['facebook', 'Facebook', 'text', 'เช่น https://facebook.com/ddmusic', 200, 'ลิงก์เพจ หรือชื่อเพจภาษาอังกฤษ'],
+  ['instagram', 'Instagram', 'text', 'เช่น ddmusic', 40, ''],
+  ['email', 'อีเมล', 'email', 'เช่น hello@ddmusic.com', 100, ''],
+  ['hours', 'เวลาทำการ', 'text', '', 100, ''],
+  ['address', 'ที่อยู่ร้าน', 'textarea', 'บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด', 200, ''],
+  ['map_url', 'ลิงก์ Google Maps', 'url', 'https://maps.app.goo.gl/...', 255, 'เปิด Google Maps › ค้นหาร้าน › แชร์ › คัดลอกลิงก์']
+];
+
+async function loadSiteAdmin() {
+  try {
+    const s = await adminApi('GET', '/api/admin/site-settings');
+    CFG.contact = s.contact;
+    renderContact();
+    renderContactForm(s.contact);
+    SITE.saved = s.theme_color;
+    if (SITE.pick == null || !themePreviewing()) SITE.pick = s.theme_color;
+    renderThemeSwatches();
+    setThemePick(SITE.pick);
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+function renderContactForm(c) {
+  byId('contact-fields').innerHTML = CONTACT_FORM.map(([k, label, type, ph, max, hint]) => {
+    const id = 'cf-' + k;
+    if (k === 'hours') { ph = 'เว้นว่าง = ' + openHoursText(); hint = 'เว้นว่างจะใช้เวลาเปิด-ปิดของระบบจองห้อง'; }
+    if (type === 'textarea') return `
+      <label class="form-field cf-wide" for="${id}">
+        <span class="form-label">${label}</span>
+        <textarea id="${id}" class="field" rows="2" maxlength="${max}" placeholder="${esc(ph)}" aria-describedby="${id}-hint ${id}-err">${esc(c[k] || '')}</textarea>
+        <span class="form-hint" id="${id}-hint">${hint} <span class="counter" data-for="${id}"></span></span>
+        <span class="form-error-inline" id="${id}-err" role="alert"></span>
+      </label>`;
+    return formField({
+      id, label, value: c[k] || '', type, max, hint,
+      attrs: `placeholder="${esc(ph)}" autocomplete="off"${type === 'tel' ? ' inputmode="tel"' : ''}`
+    }).replace('class="form-field"', `class="form-field${k === 'map_url' ? ' cf-wide' : ''}"`);
+  }).join('');
+  updateCounters(byId('contact-fields'));
+}
+
+byId('contact-fields')?.addEventListener('input', e => {
+  e.target.removeAttribute('aria-invalid');
+  const err = byId(e.target.id + '-err');
+  if (err) err.textContent = '';
+  updateCounters(byId('contact-fields'));
+});
+
+byId('contact-form')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = byId('contact-save');
+  byId('contact-err').textContent = '';
+  const contact = Object.fromEntries(CONTACT_FORM.map(([k]) => [k, byId('cf-' + k).value.trim()]));
+  btn.disabled = true;
+  try {
+    const s = await adminApi('PUT', '/api/admin/site-settings', { contact });
+    CFG.contact = s.contact;
+    renderContactForm(s.contact);
+    renderContact();
+    toast(s.message);
+  } catch (ex) {
+    // ข้อความจากเซิร์ฟเวอร์บอกว่าช่องไหนผิด → ชี้ที่ช่องนั้น
+    if (CONTACT_FORM.some(([key]) => key === ex.field)) fieldError('cf-' + ex.field, ex.message);
+    else byId('contact-err').textContent = ex.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function renderThemeSwatches() {
+  byId('theme-swatches').innerHTML = Object.entries(THEME_GROUPS).map(([g, title]) => `
+    <p class="theme-group-title">${esc(title)}</p>
+    ${THEME_PRESETS.filter(p => p[2] === g).map(([hex, name]) => `
+    <button type="button" class="theme-swatch" role="radio" aria-checked="false" data-hex="${hex}" title="${esc(name)}">
+      <span class="theme-dot" style="background:${hex}" aria-hidden="true"></span>
+      <span class="theme-swatch-name">${esc(name)}</span>
+    </button>`).join('')}`).join('');
+}
+
+// ดูตัวอย่างสี (ยังไม่บันทึก): ทั้งหน้าเปลี่ยนสีให้เห็นทันที
+function setThemePick(hex) {
+  hex = String(hex).toUpperCase();
+  SITE.pick = hex;
+  const base = applyTheme(hex);
+  byId('theme-swatches').querySelectorAll('.theme-swatch').forEach(b => {
+    const on = b.dataset.hex === hex;
+    b.setAttribute('aria-checked', on);
+    b.tabIndex = on || (!THEME_PRESETS.some(([h]) => h === hex) && b === b.parentNode.firstElementChild) ? 0 : -1;
+  });
+  byId('theme-color').value = hex.toLowerCase();
+  if (document.activeElement !== byId('theme-hex')) byId('theme-hex').value = hex;
+  byId('theme-hex').removeAttribute('aria-invalid');
+  byId('theme-err').textContent = '';
+  const adj = byId('theme-adjusted');
+  adj.hidden = base === hex;
+  adj.innerHTML = base === hex ? '' :
+    `<span class="theme-dot sm" style="background:${base}" aria-hidden="true"></span> สีนี้อ่อนไป ระบบจะใช้ <b>${base}</b> แทน เพื่อให้ตัวหนังสือบนปุ่มอ่านง่าย`;
+  const dirty = themePreviewing();
+  byId('theme-save').disabled = !dirty;
+  byId('theme-cancel').hidden = !dirty;
+  byId('theme-default').hidden = hex === DEFAULT_THEME;
+  byId('theme-current').textContent = 'ใช้อยู่: ' + themeName(SITE.saved) + (dirty ? ' · กำลังดูตัวอย่าง' : '');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const sw = byId('theme-swatches');
+  sw.addEventListener('click', e => {
+    const b = e.target.closest('.theme-swatch');
+    if (b) setThemePick(b.dataset.hex);
+  });
+  // ปุ่มลูกศรเลื่อนเลือกสี (radiogroup)
+  sw.addEventListener('keydown', e => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const i = THEME_PRESETS.findIndex(([h]) => h === SITE.pick);
+    const next = THEME_PRESETS[(i + step + THEME_PRESETS.length) % THEME_PRESETS.length][0];
+    setThemePick(next);
+    sw.querySelector(`[data-hex="${next}"]`).focus();
+  });
+  byId('theme-color').addEventListener('input', e => setThemePick(e.target.value));
+  byId('theme-hex').addEventListener('input', e => {
+    let v = e.target.value.trim();
+    if (v && v[0] !== '#') v = '#' + v;
+    if (isHex(v)) setThemePick(v);
+  });
+  byId('theme-hex').addEventListener('change', e => {
+    let v = e.target.value.trim();
+    if (v && v[0] !== '#') v = '#' + v;
+    if (!isHex(v)) {
+      e.target.setAttribute('aria-invalid', 'true');
+      byId('theme-err').textContent = 'รหัสสีต้องเป็นแบบ #RRGGBB เช่น #2F6FDB';
+    } else e.target.value = v.toUpperCase();
+  });
+  byId('theme-cancel').addEventListener('click', () => setThemePick(SITE.saved));
+  byId('theme-default').addEventListener('click', () => setThemePick(DEFAULT_THEME));
+  byId('theme-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!themePreviewing()) return;
+    const btn = byId('theme-save');
+    btn.disabled = true;
+    try {
+      const s = await adminApi('PUT', '/api/admin/site-settings', { theme_color: themeVars(SITE.pick).base });
+      SITE.saved = SITE.pick = s.theme_color;
+      CFG.theme_color = s.theme_color;
+      applyTheme(s.theme_color, { persist: true });
+      setThemePick(s.theme_color);
+      toast(s.message);
+    } catch (ex) {
+      byId('theme-err').textContent = ex.message;
+      btn.disabled = false;
+    }
+  });
+});
 
 // ---------- โหลดข้อมูลทั้งหมดของหน้าแอดมิน ----------
 async function loadAdmin({ quiet = false } = {}) {
@@ -1820,15 +2563,20 @@ async function loadAdmin({ quiet = false } = {}) {
   const btn = byId('admin-refresh');
   btn.disabled = true;
   try {
-    const [summary, bookings, users, rooms] = await Promise.all([
+    const [summary, bookings, users, rooms, rentals, instruments] = await Promise.all([
       adminApi('GET', '/api/admin/summary'),
       adminApi('GET', '/api/admin/bookings'),
       adminApi('GET', '/api/admin/users'),
-      adminApi('GET', '/api/rooms')
+      adminApi('GET', '/api/rooms'),
+      adminApi('GET', '/api/admin/rentals'),
+      adminApi('GET', '/api/rentals/instruments')
     ]);
     // เข้าหน้าแอดมินครั้งแรก: มีงานค้างก็เปิดที่ "รอยืนยัน" ไม่มีก็แสดงทั้งหมด
-    if (!ADMIN.loaded) ADMIN.bookingFilter.status = Number(summary.pending_bookings) ? 'pending' : 'all';
-    Object.assign(ADMIN, { summary, bookings, users, rooms, loaded: true });
+    if (!ADMIN.loaded) {
+      ADMIN.bookingFilter.status = Number(summary.pending_bookings) ? 'pending' : 'all';
+      ADMIN.rentalFilter.status = rentals.some(r => r.status === 'pending' && r.slip_url) ? 'pending' : 'active';
+    }
+    Object.assign(ADMIN, { summary, bookings, users, rooms, rentals, instruments, loaded: true });
     usersById = Object.fromEntries(users.map(u => [u.id, u]));
     renderAdmin();
     if (!quiet) playEnter(byId('admin-stats'), { step: 60 });
@@ -1838,6 +2586,12 @@ async function loadAdmin({ quiet = false } = {}) {
       ADMIN.openAfterLoad = null;
       if (ADMIN.bookings.some(b => Number(b.id) === id)) openBookingDrawer(id);
       else toast('ไม่พบการจองนี้แล้ว', 'error');
+    }
+    if (ADMIN.openRentalAfterLoad) {
+      const id = ADMIN.openRentalAfterLoad;
+      ADMIN.openRentalAfterLoad = null;
+      if (ADMIN.rentals.some(r => Number(r.id) === id)) openRentalDrawer(id);
+      else toast('ไม่พบการเช่านี้แล้ว', 'error');
     }
     byId('admin-updated').textContent = 'อัปเดตล่าสุด ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
   } catch (e) {
@@ -1856,10 +2610,22 @@ function renderAdmin() {
   renderBookings();
   renderRoomsAdmin();
   renderUsers();
+  renderRentalsAdmin();
+  renderInstrumentsAdmin();
   const pending = Number(ADMIN.summary?.pending_bookings || 0);
   const badge = byId('tab-count-pending');
   badge.hidden = !pending;
   badge.textContent = pending;
+  const rentPending = rentalsToCheck().length;
+  const rbadge = byId('tab-count-rentals');
+  rbadge.hidden = !rentPending;
+  rbadge.textContent = rentPending;
+  rbadge.title = rentPending ? `สลิปมัดจำรอตรวจ ${rentPending} รายการ` : '';
+  // ตัวเลขงานค้างในเมนูซ้ายด้วย
+  for (const [id, n] of [['side-count-bookings', pending], ['side-count-rentals', rentPending]]) {
+    byId(id).hidden = !n;
+    byId(id).textContent = n;
+  }
 }
 
 // ---------- ภาพรวม ----------
@@ -1872,6 +2638,7 @@ function renderStats() {
     { num: pending, label: 'รอยืนยัน', hint: pending ? 'ตรวจสลิป' : 'ไม่มีงานค้าง', act: "goBookings('pending')", warn: pending > 0 },
     { num: todayCount, label: 'การจองวันนี้', hint: 'ดูรายการ', act: "goBookings('all', localDateStr())" },
     { num: baht(s.confirmed_revenue), label: 'รายได้ที่ยืนยันแล้ว', hint: 'ดูรายงาน', act: "setAdminTab('report')" },
+    { num: rentalsToCheck().length, label: 'มัดจำเช่าเครื่องรอตรวจ', hint: 'ดูการเช่า', act: "goRentals('pending')", warn: rentalsToCheck().length > 0 },
     { num: Number(s.total_members), label: 'สมาชิก', hint: 'จัดการสมาชิก', act: "setAdminTab('users')" }
   ];
   byId('admin-stats').innerHTML = cards.map(c => `
@@ -2106,6 +2873,581 @@ async function adminCancelBooking(id) {
   } catch (e) {
     toast(e.message, 'error');
   }
+}
+
+// ---------- การเช่าเครื่องดนตรี ----------
+const RENTAL_TABS = [
+  ['active', 'กำลังดำเนินการ'], ['pending', 'รอตรวจมัดจำ'], ['reserved', 'รอรับเครื่อง'],
+  ['picked_up', 'กำลังเช่า'], ['returned', 'คืนแล้ว'], ['cancelled', 'ยกเลิก'], ['all', 'ทั้งหมด']
+];
+const RENTAL_ACTIVE = ['pending', 'reserved', 'picked_up'];
+const RENT_REJECT_PRESETS = ['สลิปไม่ชัด อ่านยอดเงินไม่ได้', 'ยอดมัดจำไม่ตรง', 'ไม่พบยอดโอนเข้าบัญชี', 'เครื่องไม่พร้อมให้เช่า', 'ลูกค้าแจ้งขอยกเลิก'];
+const SETTLE_PRESETS = {
+  return: ['เครื่องมีรอยขีดข่วน/ชำรุด', 'อุปกรณ์เสริมไม่ครบ', 'คืนช้ากว่ากำหนด', 'สภาพเครื่องปกติ ขอบคุณที่ใช้บริการ'],
+  cancel: ['ลูกค้าไม่มารับเครื่องตามนัด', 'ลูกค้าแจ้งขอยกเลิก', 'เครื่องไม่พร้อมให้เช่า']
+};
+const rentalsToCheck = () => ADMIN.rentals.filter(r => r.status === 'pending' && r.slip_url);
+const daysLate = r => (r.status === 'picked_up' && r.end_date < localDateStr() ? rentalDaysOf(r.end_date, localDateStr()) - 1 : 0);
+
+function rentalBadge(r) {
+  const [cls, label] = {
+    pending: r.slip_url ? ['review', 'รอตรวจมัดจำ'] : ['pending', 'รอโอนมัดจำ'],
+    reserved: ['confirmed', 'รอรับเครื่อง'],
+    picked_up: daysLate(r) ? ['pending', 'เลยกำหนดคืน'] : ['rented', 'กำลังเช่า'],
+    returned: ['done', 'คืนแล้ว'],
+    cancelled: ['cancelled', 'ยกเลิก']
+  }[r.status] || ['pending', r.status];
+  return `<span class="status-badge st-${cls}">${label}</span>`;
+}
+
+function depositLabel(r) {
+  const deduct = Number(r.deposit_deduct);
+  return {
+    unpaid: 'ยังไม่ได้รับมัดจำ',
+    held: `ร้านถือมัดจำ ${baht(r.deposit_amount)}`,
+    refunded: deduct > 0 ? `คืนมัดจำ ${baht(r.deposit_amount - deduct)} (หัก ${baht(deduct)})` : 'คืนมัดจำเต็มจำนวนแล้ว',
+    forfeited: 'ริบมัดจำทั้งหมด'
+  }[r.deposit_status] || '';
+}
+
+function goRentals(status = 'active') {
+  ADMIN.rentalFilter = { status, q: '' };
+  byId('rental-search').value = '';
+  setAdminTab('rentals');
+  renderRentalsAdmin();
+}
+
+function setRentalStatus(status) {
+  ADMIN.rentalFilter.status = status;
+  ADMIN.rentalLimit = 25;
+  renderRentalsAdmin();
+}
+
+function renderRentalStats() {
+  const today = localDateStr();
+  const held = ADMIN.rentals.filter(r => r.deposit_status === 'held').reduce((s, r) => s + Number(r.deposit_amount), 0);
+  const check = rentalsToCheck().length;
+  const pickupToday = ADMIN.rentals.filter(r => r.status === 'reserved' && r.start_date <= today).length;
+  const late = ADMIN.rentals.filter(daysLate).length;
+  const dueToday = ADMIN.rentals.filter(r => r.status === 'picked_up' && r.end_date === today).length;
+  const cards = [
+    { num: check, label: 'สลิปมัดจำรอตรวจ', hint: check ? 'ตรวจสลิป' : 'ไม่มีงานค้าง', act: "setRentalStatus('pending')", warn: check > 0 },
+    { num: pickupToday, label: 'ถึงวันรับเครื่อง', hint: 'ดูรายการ', act: "setRentalStatus('reserved')" },
+    { num: late ? `${dueToday} · <span class="danger-text">${late} เลย</span>` : dueToday, label: 'ต้องคืนวันนี้ · เลยกำหนด', hint: 'ดูที่กำลังเช่า', act: "setRentalStatus('picked_up')", warn: late > 0 },
+    { num: baht(held), label: 'มัดจำที่ร้านถือไว้', hint: 'ต้องคืนเมื่อรับเครื่องคืน', act: "setRentalStatus('active')" }
+  ];
+  byId('rental-stats').innerHTML = cards.map(c => `
+    <button class="stat-card stat-btn${c.warn ? ' warn' : ''}" onclick="${c.act}">
+      <div class="stat-num">${c.num}</div>
+      <div class="stat-label">${c.label}</div>
+      <div class="stat-hint">${c.hint} ›</div>
+    </button>`).join('');
+}
+
+function renderRentalsAdmin() {
+  renderRentalStats();
+  const f = ADMIN.rentalFilter;
+  const q = f.q.toLowerCase();
+  const base = ADMIN.rentals.filter(r => !q || [r.confirm_code, r.user_name, r.phone, r.user_email, r.instrument_name]
+    .some(v => String(v || '').toLowerCase().includes(q)));
+  const inTab = (r, key) => key === 'all' || (key === 'active' ? RENTAL_ACTIVE.includes(r.status) : r.status === key);
+  byId('rental-chips').innerHTML = RENTAL_TABS.map(([key, label]) => {
+    const n = base.filter(r => inTab(r, key)).length;
+    return `<button class="chip${f.status === key ? ' active' : ''}" aria-pressed="${f.status === key}" onclick="setRentalStatus('${key}')">${label} <span class="chip-count">${n}</span></button>`;
+  }).join('');
+
+  const list = base.filter(r => inTab(r, f.status));
+  // งานที่ต้องทำก่อน: สลิปรอตรวจ → เลยกำหนดคืน → ใกล้วันรับเครื่อง
+  if (f.status !== 'returned' && f.status !== 'cancelled' && f.status !== 'all') {
+    const rank = r => (r.status === 'pending' && r.slip_url ? 0 : daysLate(r) ? 1 : r.status === 'reserved' ? 2 : r.status === 'picked_up' ? 3 : 4);
+    list.sort((a, b) => rank(a) - rank(b) || a.start_date.localeCompare(b.start_date));
+  }
+  const shown = list.slice(0, ADMIN.rentalLimit);
+  byId('rental-count').textContent = list.length
+    ? `พบ ${list.length} รายการ${list.length > shown.length ? ` · แสดง ${shown.length} รายการแรก` : ''}` : '';
+  const el = byId('admin-rentals');
+  if (!list.length) {
+    el.innerHTML = !ADMIN.rentals.length ? emptyState('🎸', 'ยังไม่มีการเช่าเครื่องดนตรี', 'ลูกค้าจองเช่าได้ที่เมนู "เช่าเครื่อง"')
+      : f.status === 'pending' && !q ? emptyState('✅', 'ไม่มีมัดจำรอตรวจ', 'งานตรวจสลิปมัดจำเคลียร์หมดแล้ว')
+      : emptyState('🔍', 'ไม่พบการเช่าที่ตรงกับตัวกรอง', 'ลองเปลี่ยนสถานะหรือคำค้นหา');
+    return;
+  }
+  el.innerHTML = `
+    <table class="admin-table data-table booking-table">
+      <thead><tr>
+        <th>รหัส</th><th>ลูกค้า</th><th>เครื่อง / วันที่</th><th class="num">มัดจำ / ค่าเช่า</th><th>สถานะ</th><th>สลิป</th><th><span class="sr-only">จัดการ</span></th>
+      </tr></thead>
+      <tbody>${shown.map(rentalRow).join('')}</tbody>
+    </table>
+    ${list.length > shown.length
+      ? `<button class="btn-ghost load-more" onclick="ADMIN.rentalLimit += 25; renderRentalsAdmin()">แสดงเพิ่มอีก ${Math.min(25, list.length - shown.length)} รายการ</button>` : ''}`;
+}
+
+function rentalRow(r) {
+  const id = Number(r.id), slip = safeSlipUrl(r.slip_url), late = daysLate(r), actions = rentalActions(r);
+  return `
+    <tr class="click-row" tabindex="0" onclick="openRentalDrawer(${id})"
+        onkeydown="if(event.key==='Enter' && event.target===this) openRentalDrawer(${id})">
+      <td data-label="รหัส" class="bk-code"><span class="mono">${esc(r.confirm_code)}</span></td>
+      <td data-label="ลูกค้า" class="bk-who"><b>${esc(r.user_name)}</b><div class="cell-sub">${esc(r.phone || r.user_email || '')}</div></td>
+      <td data-label="เครื่อง / วันที่" class="bk-room">${esc(r.instrument_name)}<div class="cell-sub">${esc(fmtDay(r.start_date))} → ${esc(fmtDay(r.end_date))} · ${Number(r.days)} วัน${late ? `<span class="past-tag">เลย ${late} วัน</span>` : ''}</div></td>
+      <td data-label="มัดจำ" class="num bk-price">${baht(r.deposit_amount)}<div class="cell-sub">ค่าเช่า ${baht(r.rent_price)}</div></td>
+      <td data-label="สถานะ" class="bk-status">${rentalBadge(r)}<div class="cell-sub">${esc(depositLabel(r))}</div></td>
+      <td data-label="สลิป" class="bk-slip${slip ? '' : ' empty'}">${slip
+        ? `<img class="slip-thumb" src="${esc(slip)}" alt="ดูสลิปมัดจำ" loading="lazy" onclick="event.stopPropagation(); viewSlip('${esc(slip)}')" />`
+        : '<span class="muted">—</span>'}</td>
+      <td class="row-actions${actions ? '' : ' empty'}" onclick="event.stopPropagation()">${actions}</td>
+    </tr>`;
+}
+
+function rentalActions(r) {
+  const id = Number(r.id);
+  if (r.status === 'pending') return `
+    <button class="btn-success btn-sm" onclick="adminRentalConfirm(${id}, this)">✓ ยืนยันมัดจำ</button>
+    <button class="btn-ghost btn-sm" onclick="adminRentalReject(${id})">ปฏิเสธ</button>`;
+  if (r.status === 'reserved') return `
+    <button class="btn-success btn-sm" onclick="adminRentalPickup(${id}, this)">ส่งมอบเครื่อง</button>
+    <button class="btn-ghost btn-sm danger-text" onclick="openSettleDrawer(${id}, 'cancel')">ยกเลิก</button>`;
+  if (r.status === 'picked_up') return `
+    <button class="btn-success btn-sm" onclick="openSettleDrawer(${id}, 'return')">รับคืน / คืนมัดจำ</button>`;
+  return '';
+}
+
+function rentalDetailList(r) {
+  return `
+    <dl class="detail-list">
+      <dt>เครื่องดนตรี</dt><dd>${esc(r.instrument_name)}</dd>
+      <dt>วันรับเครื่อง</dt><dd>${esc(fmtDate(r.start_date))}</dd>
+      <dt>วันคืนเครื่อง</dt><dd>${esc(fmtDate(r.end_date))} (${Number(r.days)} วัน)${daysLate(r) ? ` <span class="past-tag">เลยกำหนด ${daysLate(r)} วัน</span>` : ''}</dd>
+      <dt>ค่าเช่า</dt><dd><b>${baht(r.rent_price)}</b> <span class="cell-sub">ชำระที่ร้านวันรับเครื่อง</span></dd>
+      <dt>มัดจำ</dt><dd><b>${baht(r.deposit_amount)}</b> <span class="cell-sub">${esc(depositLabel(r))}</span></dd>
+    </dl>`;
+}
+
+function openRentalDrawer(id) {
+  const r = ADMIN.rentals.find(x => Number(x.id) === id);
+  if (!r) return;
+  const slip = safeSlipUrl(r.slip_url);
+  const deadline = r.status === 'pending' && !slip ? new Date(new Date(r.created_at).getTime() + SLIP_DEADLINE_MIN * 60000) : null;
+  const body = `
+    <div class="detail-status">${rentalBadge(r)} <span class="mono big">${esc(r.confirm_code)}</span></div>
+    ${r.admin_note ? `<div class="note-box">หมายเหตุถึงลูกค้า: ${esc(r.admin_note)}</div>` : ''}
+    ${slip
+      ? `<button class="slip-large" onclick="viewSlip('${esc(slip)}')"><img src="${esc(slip)}" alt="สลิปมัดจำ" /><span>แตะเพื่อขยาย</span></button>`
+      : `<div class="note-box muted-box">${r.status === 'pending'
+          ? `ลูกค้ายังไม่ส่งสลิปมัดจำ${deadline ? ` — ถ้าไม่ส่ง ระบบจะยกเลิกให้อัตโนมัติเวลา ${deadline.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : ''}`
+          : 'ไม่มีสลิป'}</div>`}
+    ${rentalDetailList(r)}
+    <dl class="detail-list">
+      <dt>จองเมื่อ</dt><dd>${esc(fmtDateTime(r.created_at))}</dd>
+      ${r.picked_up_at ? `<dt>ส่งมอบเมื่อ</dt><dd>${esc(fmtDateTime(r.picked_up_at))}</dd>` : ''}
+      ${r.returned_at ? `<dt>รับคืนเมื่อ</dt><dd>${esc(fmtDateTime(r.returned_at))}</dd>` : ''}
+    </dl>
+    <h4 class="drawer-section">ลูกค้า</h4>
+    <dl class="detail-list">
+      <dt>ชื่อ</dt><dd>${esc(r.user_name)}</dd>
+      <dt>เบอร์โทร</dt><dd>${r.phone ? `<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>` : '—'}</dd>
+      <dt>อีเมล</dt><dd>${r.user_email ? `<a href="mailto:${esc(r.user_email)}">${esc(r.user_email)}</a>` : '—'}</dd>
+    </dl>
+    <button class="link-btn" onclick="openUserDrawer(${Number(r.user_id)})">ดู / แก้ไขข้อมูลสมาชิกคนนี้ ›</button>`;
+  openDrawer('รายละเอียดการเช่า', body, rentalActions(r));
+}
+
+async function adminRentalConfirm(id, btn) {
+  const r = ADMIN.rentals.find(x => Number(x.id) === id);
+  if (!r) return;
+  if (!r.slip_url) {
+    const c = await askConfirm({
+      title: 'ยืนยันมัดจำโดยไม่มีสลิป?',
+      message: `ลูกค้ายังไม่ได้ส่งสลิปของ ${r.confirm_code} — ยืนยันเฉพาะเมื่อได้รับมัดจำ ${baht(r.deposit_amount)} แล้ว เช่น จ่ายเงินสดที่ร้าน`,
+      confirmText: 'ได้รับมัดจำแล้ว ยืนยันเลย'
+    });
+    if (!c.ok) return;
+  }
+  await runAction(btn, 'กำลังยืนยัน…', async () => {
+    await adminApi('PATCH', `/api/admin/rentals/${encodeURIComponent(id)}/confirm`);
+    toast(`ยืนยันมัดจำ ${r.confirm_code} แล้ว · ลูกค้าได้รับแจ้งเตือนในเว็บ`);
+    closeDrawer(true);
+    await loadAdmin({ quiet: true });
+  });
+}
+
+async function adminRentalReject(id) {
+  const r = ADMIN.rentals.find(x => Number(x.id) === id);
+  if (!r) return;
+  const c = await askConfirm({
+    title: `ปฏิเสธการเช่า ${r.confirm_code}?`,
+    message: `${r.user_name} · ${r.instrument_name} ${fmtDay(r.start_date)} – ${fmtDay(r.end_date)} — เครื่องจะกลับมาว่างให้คนอื่นเช่าได้` +
+      `${r.slip_url ? '\nลูกค้าแนบสลิปไว้แล้ว ถ้าได้รับเงินจริง ต้องคืนเงินเอง' : ''}\nลูกค้าจะได้รับแจ้งเตือนในเว็บพร้อมเหตุผลด้านล่าง`,
+    confirmText: 'ปฏิเสธการเช่า', cancelText: 'กลับ', danger: true,
+    reason: { placeholder: 'เหตุผล (ไม่บังคับ แต่ควรใส่ — ลูกค้าจะเห็นในแจ้งเตือน)', presets: RENT_REJECT_PRESETS }
+  });
+  if (!c.ok) return;
+  try {
+    await adminApi('PATCH', `/api/admin/rentals/${encodeURIComponent(id)}/cancel`, { note: c.reason });
+    toast(`ปฏิเสธการเช่า ${r.confirm_code} แล้ว · แจ้งลูกค้าในเว็บแล้ว`);
+    closeDrawer(true);
+    await loadAdmin({ quiet: true });
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function adminRentalPickup(id, btn) {
+  const r = ADMIN.rentals.find(x => Number(x.id) === id);
+  if (!r) return;
+  const early = r.start_date > localDateStr();
+  const c = await askConfirm({
+    title: `ส่งมอบ ${r.instrument_name} ให้คุณ${r.user_name}?`,
+    message: `${early ? `⚠️ ยังไม่ถึงวันรับที่จองไว้ (${fmtDate(r.start_date)})\n` : ''}` +
+      `เก็บค่าเช่า ${baht(r.rent_price)} (${Number(r.days)} วัน) จากลูกค้าแล้ว\n` +
+      `ร้านยังถือมัดจำ ${baht(r.deposit_amount)} ไว้จนกว่าลูกค้าจะคืนเครื่อง — กำหนดคืน ${fmtDate(r.end_date)}`,
+    confirmText: 'เก็บค่าเช่าแล้ว ส่งมอบเลย', cancelText: 'กลับ'
+  });
+  if (!c.ok) return;
+  await runAction(btn, 'กำลังบันทึก…', async () => {
+    await adminApi('PATCH', `/api/admin/rentals/${encodeURIComponent(id)}/pickup`);
+    toast(`ส่งมอบ ${r.confirm_code} แล้ว · กำหนดคืน ${fmtDay(r.end_date)}`);
+    closeDrawer(true);
+    await loadAdmin({ quiet: true });
+  });
+}
+
+// รับคืน (mode = 'return') หรือยกเลิกหลังรับมัดจำแล้ว (mode = 'cancel') — ตัดสินว่าจะคืนมัดจำเท่าไร
+function openSettleDrawer(id, mode) {
+  const r = ADMIN.rentals.find(x => Number(x.id) === id);
+  if (!r) return;
+  const dep = Number(r.deposit_amount), isReturn = mode === 'return';
+  const late = daysLate(r);
+  const lateFee = Math.min(dep, late * Number(r.rent_price) / Number(r.days));
+  const quick = [
+    ['คืนเต็มจำนวน', 0],
+    ...(late ? [[`หักค่าเช่าที่เกิน ${late} วัน (${baht(lateFee)})`, lateFee]] : []),
+    ['ริบมัดจำทั้งหมด', dep]
+  ];
+  const body = `
+    ${rentalDetailList(r)}
+    <p class="cell-sub">ลูกค้า: ${esc(r.user_name)}${r.phone ? ` · ${esc(r.phone)}` : ''}</p>
+    ${late ? `<div class="note-box">คืนช้ากว่ากำหนด ${late} วัน — คิดตามค่าเช่าวันละ ${baht(Number(r.rent_price) / Number(r.days))} = ${baht(lateFee)}</div>` : ''}
+    <form id="settle-form" class="form" novalidate oninput="updateSettleSum(${dep})"
+          onsubmit="event.preventDefault(); submitSettle(${Number(r.id)}, '${isReturn ? 'return' : 'cancel'}')">
+      <div class="chips chips-wrap" role="group" aria-label="เลือกยอดหักแบบเร็ว">
+        ${quick.map(([label, v]) => `<button type="button" class="chip" onclick="setDeduct(${Number(v)}, ${dep})">${esc(label)}</button>`).join('')}
+      </div>
+      ${formField({ id: 'st-deduct', label: 'หักจากมัดจำ (บาท)', type: 'number', value: '0',
+        attrs: `min="0" max="${dep}" step="1" inputmode="decimal"`, hint: `0 = คืนเต็มจำนวน · หักได้ไม่เกิน ${baht(dep)}` })}
+      <label class="form-field" for="st-note">
+        <span class="form-label">เหตุผล / หมายเหตุ (ลูกค้าเห็น)</span>
+        <div class="chips chips-wrap">${SETTLE_PRESETS[isReturn ? 'return' : 'cancel'].map((p, i) =>
+          `<button type="button" class="chip" onclick="byId('st-note').value = SETTLE_PRESETS['${isReturn ? 'return' : 'cancel'}'][${i}]; byId('st-note').focus()">${esc(p)}</button>`).join('')}</div>
+        <textarea id="st-note" class="field" rows="2" maxlength="255" aria-describedby="st-note-err"></textarea>
+        <span class="form-error-inline" id="st-note-err" role="alert"></span>
+      </label>
+      <div class="settle-sum" id="st-sum" aria-live="polite"></div>
+      <button type="submit" hidden></button>
+    </form>`;
+  openDrawer(isReturn ? `รับคืน ${r.confirm_code}` : `ยกเลิกการเช่า ${r.confirm_code}`, body, `
+    <button class="btn-secondary" onclick="closeDrawer()">กลับ</button>
+    <button class="${isReturn ? 'btn-primary' : 'btn-danger'}" id="st-save" onclick="submitSettle(${Number(r.id)}, '${isReturn ? 'return' : 'cancel'}')">
+      ${isReturn ? 'ยืนยันรับคืน' : 'ยืนยันยกเลิก'}</button>`);
+  updateSettleSum(dep);
+}
+
+function setDeduct(v, dep) {
+  byId('st-deduct').value = Math.round(v);
+  drawerDirty = true;
+  updateSettleSum(dep);
+}
+
+function updateSettleSum(dep) {
+  const raw = byId('st-deduct')?.value.trim();
+  const d = raw === '' ? 0 : Number(raw);
+  const el = byId('st-sum');
+  if (!el) return;
+  el.innerHTML = Number.isFinite(d) && d >= 0 && d <= dep
+    ? `<span>คืนมัดจำให้ลูกค้า</span><b>${baht(dep - d)}</b>`
+    : `<span class="danger-text">ยอดหักต้องอยู่ระหว่าง 0–${baht(dep)}</span>`;
+}
+
+async function submitSettle(id, mode) {
+  const r = ADMIN.rentals.find(x => Number(x.id) === id);
+  if (!r) return;
+  clearFieldErrors();
+  const dep = Number(r.deposit_amount);
+  const raw = byId('st-deduct').value.trim();
+  const deduct = raw === '' ? 0 : Number(raw);
+  const note = val('st-note');
+  if (!Number.isFinite(deduct) || deduct < 0 || deduct > dep) return fieldError('st-deduct', `ใส่ตัวเลข 0–${dep}`);
+  if (deduct > 0 && !note) return fieldError('st-note', 'กรุณาใส่เหตุผลที่หักมัดจำ (ลูกค้าจะเห็น)');
+  await runAction(byId('st-save'), 'กำลังบันทึก…', async () => {
+    const res = await adminApi('PATCH', `/api/admin/rentals/${encodeURIComponent(id)}/${mode}`, { deduct, note });
+    toast(`${r.confirm_code}: ${res.message} · แจ้งลูกค้าในเว็บแล้ว`);
+    closeDrawer(true);
+    await loadAdmin({ quiet: true });
+  });
+}
+
+// ---------- รายการเครื่องดนตรี ----------
+const activeRentalCount = instId => ADMIN.rentals.filter(r => Number(r.instrument_id) === instId && RENTAL_ACTIVE.includes(r.status)).length;
+
+function renderInstrumentsAdmin() {
+  byId('admin-instruments').innerHTML = ADMIN.instruments.length ? ADMIN.instruments.map(i => {
+    const id = Number(i.id), on = i.status === 'available';
+    return `
+    <article class="room-admin${on ? '' : ' off'}">
+      <button type="button" class="inst-admin-pic${safeInstImg(i.image_url) ? ' has-img' : ''}" onclick="openInstrumentDrawer(${id})"
+              aria-label="เปลี่ยนรูป ${esc(i.name)}">${instPic(i)}<span class="inst-pic-hint">${safeInstImg(i.image_url) ? 'เปลี่ยนรูป' : '＋ ใส่รูป'}</span></button>
+      <div class="room-admin-head">
+        <div>
+          <h3>${esc(i.name)}</h3>
+          <div class="cell-sub">${esc(i.category || '—')} · มี ${Number(i.quantity)} ชิ้น</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" ${on ? 'checked' : ''} onchange="toggleInstrument(${id}, this)" aria-label="เปิดให้เช่า ${esc(i.name)}" />
+          <span class="slider" aria-hidden="true"></span>
+        </label>
+      </div>
+      <div class="room-admin-price">${baht(i.price_per_day)} <span class="cell-sub">/ วัน · มัดจำ ${baht(i.deposit)}</span></div>
+      <p class="room-admin-eq">${esc(i.description || 'ยังไม่ได้ระบุรายละเอียด')}</p>
+      <div class="room-admin-foot">
+        <span class="cell-sub"><span class="dot ${on ? 'on' : 'off'}"></span>${on ? 'เปิดให้เช่า' : 'งดให้เช่า'} · จอง/เช่าอยู่ ${activeRentalCount(id)} รายการ</span>
+        <span class="inst-admin-btns">
+          <button class="btn-ghost btn-sm" onclick="openInstrumentDrawer(${id})">แก้ไข</button>
+          <button class="btn-ghost btn-sm danger-text" onclick="deleteInstrument(${id})" aria-label="ลบ ${esc(i.name)}">ลบ</button>
+        </span>
+      </div>
+    </article>`;
+  }).join('') : emptyState('🎸', 'ยังไม่มีเครื่องดนตรี', 'กด "＋ เพิ่มเครื่องดนตรี" เพื่อเริ่มให้เช่า');
+}
+
+async function toggleInstrument(id, input) {
+  const i = ADMIN.instruments.find(x => Number(x.id) === id);
+  if (!i) return;
+  const next = input.checked ? 'available' : 'unavailable';
+  if (next === 'unavailable') {
+    const n = activeRentalCount(id);
+    const c = await askConfirm({
+      title: `งดให้เช่า ${i.name}?`,
+      message: n ? `ลูกค้าจะจองเพิ่มไม่ได้ ส่วนการเช่าที่มีอยู่ ${n} รายการยังคงอยู่ — ถ้าต้องยกเลิก ให้ทำที่แท็บ "การเช่า"`
+        : 'ลูกค้าจะจองเช่าเครื่องนี้ไม่ได้จนกว่าจะเปิดอีกครั้ง',
+      confirmText: 'งดให้เช่า', danger: true
+    });
+    if (!c.ok) { input.checked = true; return; }
+  }
+  input.disabled = true;
+  try {
+    await adminApi('PATCH', `/api/admin/instruments/${encodeURIComponent(id)}`, { status: next });
+    i.status = next;
+    toast(next === 'available' ? `เปิดให้เช่า ${i.name} แล้ว` : `งดให้เช่า ${i.name} แล้ว`);
+    renderInstrumentsAdmin();
+  } catch (e) {
+    input.checked = !input.checked;
+    toast(e.message, 'error');
+  } finally {
+    if (input.isConnected) input.disabled = false;
+  }
+}
+
+// id ไม่ส่งมา = เพิ่มใหม่
+function openInstrumentDrawer(id) {
+  const i = id ? ADMIN.instruments.find(x => Number(x.id) === id) : null;
+  if (id && !i) return;
+  const v = i || { name: '', category: '', description: '', price_per_day: '', deposit: '', quantity: 1, status: 'available' };
+  const on = v.status === 'available';
+  const idArg = i ? Number(i.id) : 'null';
+  const save = `saveInstrument(${idArg})`;
+  if (INST_PIC.url) URL.revokeObjectURL(INST_PIC.url);
+  Object.assign(INST_PIC, { file: null, url: null });
+  const body = `
+    <div class="inst-pic-edit">
+      <div class="inst-pic-preview" id="if-pic"></div>
+      <div class="inst-pic-side">
+        <b>รูปโปรไฟล์เครื่องดนตรี</b>
+        <span class="form-hint">ลูกค้าเห็นในหน้าเช่าเครื่อง · JPG, PNG, WEBP, GIF · รูปใหญ่ย่อให้อัตโนมัติ${i ? ' · เปลี่ยนแล้วบันทึกทันที' : ''}</span>
+        <div class="inst-pic-actions">
+          <button type="button" class="btn-secondary btn-sm" id="if-pic-btn" onclick="byId('if-file').click()">เลือกรูป</button>
+          <button type="button" class="btn-ghost btn-sm danger-text" id="if-pic-remove" onclick="removeInstrumentPic(${idArg})" hidden>เอารูปออก</button>
+        </div>
+      </div>
+    </div>
+    <form id="inst-form" class="form" novalidate onsubmit="event.preventDefault(); ${save}">
+      ${formField({ id: 'if-name', label: 'ชื่อเครื่องดนตรี', value: v.name, max: 100, required: true, hint: 'เช่น กีตาร์โปร่ง 41 นิ้ว' })}
+      <div class="form-row">
+        ${formField({ id: 'if-category', label: 'หมวดหมู่', value: v.category, max: 50, hint: 'เช่น กีตาร์, กลอง, คีย์บอร์ด' })}
+        ${formField({ id: 'if-quantity', label: 'จำนวนที่มี (ชิ้น)', value: v.quantity, type: 'number', required: true,
+          attrs: 'min="0" max="999" step="1" inputmode="numeric"', hint: 'ให้เช่าพร้อมกันได้กี่ชิ้น' })}
+      </div>
+      <div class="form-row">
+        ${formField({ id: 'if-price', label: 'ค่าเช่าต่อวัน (บาท)', value: v.price_per_day === '' ? '' : Number(v.price_per_day), type: 'number', required: true,
+          attrs: 'min="0" max="999999" step="1" inputmode="decimal"', hint: 'ลูกค้าจ่ายที่ร้านวันรับเครื่อง' })}
+        ${formField({ id: 'if-deposit', label: 'มัดจำ (บาท)', value: v.deposit === '' ? '' : Number(v.deposit), type: 'number', required: true,
+          attrs: 'min="1" max="999999" step="1" inputmode="decimal"', hint: 'ลูกค้าโอนตอนจอง ได้คืนเมื่อคืนเครื่อง' })}
+      </div>
+      <label class="form-field" for="if-description">
+        <span class="form-label">รายละเอียด / อุปกรณ์ที่ให้</span>
+        <textarea id="if-description" class="field" rows="3" maxlength="1000">${esc(v.description || '')}</textarea>
+        <span class="form-hint">เช่น พร้อมกระเป๋า สายแจ็ก <span class="counter" data-for="if-description"></span></span>
+      </label>
+      <fieldset class="form-field">
+        <legend class="form-label">สถานะ</legend>
+        <div class="segmented">
+          <label><input type="radio" name="if-status" value="available" ${on ? 'checked' : ''} /> <span>เปิดให้เช่า</span></label>
+          <label><input type="radio" name="if-status" value="unavailable" ${on ? '' : 'checked'} /> <span>งดให้เช่า</span></label>
+        </div>
+      </fieldset>
+      <button type="submit" hidden></button>
+    </form>
+    <input type="file" id="if-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden
+           onchange="pickInstrumentPic(${idArg}, this.files[0]); this.value = ''" />`;
+  openDrawer(i ? `แก้ไข: ${i.name}` : 'เพิ่มเครื่องดนตรี', body, `
+    ${i ? `<button class="btn-ghost danger-text foot-left" onclick="deleteInstrument(${idArg})">ลบเครื่องนี้</button>` : ''}
+    <button class="btn-secondary" onclick="closeDrawer()">ยกเลิก</button>
+    <button class="btn-primary" id="if-save" onclick="${save}">${i ? 'บันทึก' : 'เพิ่มเครื่องดนตรี'}</button>`);
+  setInstPicPreview(i ? safeInstImg(i.image_url) : null, v);
+  updateCounters();
+}
+
+// ---------- รูปโปรไฟล์เครื่องดนตรี ----------
+// แก้ไขเครื่องที่มีอยู่ = อัปโหลดทันที · เพิ่มใหม่ = เก็บไว้ก่อน อัปโหลดหลังบันทึกเครื่องเสร็จ
+const INST_PIC = { file: null, url: null };
+
+function setInstPicPreview(src, i) {
+  const box = byId('if-pic');
+  if (!box) return;
+  box.innerHTML = src ? `<img src="${esc(src)}" alt="รูปเครื่องดนตรี" />`
+    : `<span aria-hidden="true">${instEmoji(i?.category, i?.name)}</span>`;
+  byId('if-pic-remove').hidden = !src;
+  byId('if-pic-btn').textContent = src ? 'เปลี่ยนรูป' : 'เลือกรูป';
+}
+
+async function pickInstrumentPic(id, file) {
+  if (!file) return;
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return toast('ใช้ได้เฉพาะรูป JPG, PNG, WEBP หรือ GIF', 'error');
+  const small = await shrinkPopupImage(file);
+  if (small.size > 8 * 1024 * 1024) return toast('รูปใหญ่เกิน 8MB', 'error');
+  if (!id) {
+    if (INST_PIC.url) URL.revokeObjectURL(INST_PIC.url);
+    INST_PIC.file = small;
+    INST_PIC.url = URL.createObjectURL(small);
+    drawerDirty = true;
+    setInstPicPreview(INST_PIC.url, { name: val('if-name'), category: val('if-category') });
+    return;
+  }
+  const box = byId('if-pic');
+  box.classList.add('busy');
+  try {
+    const form = new FormData();
+    form.append('image', small, small.name);
+    const res = await adminApi('PUT', `/api/admin/instruments/${encodeURIComponent(id)}/image`, form);
+    const i = ADMIN.instruments.find(x => Number(x.id) === id);
+    if (i) i.image_url = res.image_url;
+    setInstPicPreview(safeInstImg(res.image_url), i);
+    renderInstrumentsAdmin();
+    toast('เปลี่ยนรูปแล้ว ลูกค้าเห็นรูปใหม่ทันที');
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    box.classList.remove('busy');
+  }
+}
+
+async function removeInstrumentPic(id) {
+  if (!id) {
+    if (INST_PIC.url) URL.revokeObjectURL(INST_PIC.url);
+    Object.assign(INST_PIC, { file: null, url: null });
+    setInstPicPreview(null, { name: val('if-name'), category: val('if-category') });
+    return;
+  }
+  const i = ADMIN.instruments.find(x => Number(x.id) === id);
+  try {
+    await adminApi('DELETE', `/api/admin/instruments/${encodeURIComponent(id)}/image`);
+    if (i) i.image_url = null;
+    setInstPicPreview(null, i);
+    renderInstrumentsAdmin();
+    toast('เอารูปออกแล้ว');
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function deleteInstrument(id) {
+  const i = ADMIN.instruments.find(x => Number(x.id) === id);
+  if (!i) return;
+  const active = activeRentalCount(id);
+  if (active) {
+    toast(`ลบ ${i.name} ไม่ได้ — ยังมีการจอง/เช่าที่ยังไม่จบ ${active} รายการ ให้จัดการที่แท็บ "การเช่า" ก่อน หรือปิดสวิตช์ให้เช่าไว้แทน`, 'error');
+    return;
+  }
+  const hasHistory = ADMIN.rentals.some(r => Number(r.instrument_id) === id);
+  const c = await askConfirm({
+    title: `ลบ ${i.name}?`,
+    message: 'ลูกค้าจะไม่เห็นเครื่องนี้ในหน้าเช่าอีก และย้อนกลับไม่ได้' +
+      (hasHistory ? '\nประวัติการเช่าเดิมของเครื่องนี้ยังเก็บไว้ (ลูกค้าและรายงานยังเห็นชื่อเครื่อง)' : ''),
+    confirmText: 'ลบเครื่องดนตรี', cancelText: 'กลับ', danger: true
+  });
+  if (!c.ok) return;
+  try {
+    const res = await adminApi('DELETE', `/api/admin/instruments/${encodeURIComponent(id)}`);
+    toast(res.message);
+    closeDrawer(true);
+    await loadAdmin({ quiet: true });
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function saveInstrument(id) {
+  const i = id ? ADMIN.instruments.find(x => Number(x.id) === id) : null;
+  clearFieldErrors();
+  const data = {
+    name: val('if-name'), category: val('if-category'), description: val('if-description'),
+    price_per_day: byId('if-price').value.trim(), deposit: byId('if-deposit').value.trim(),
+    quantity: byId('if-quantity').value.trim(),
+    status: document.querySelector('input[name=if-status]:checked').value
+  };
+  if (!data.name) return fieldError('if-name', 'กรุณาใส่ชื่อเครื่องดนตรี');
+  const q = Number(data.quantity);
+  if (data.quantity === '' || !Number.isInteger(q) || q < 0 || q > 999) return fieldError('if-quantity', 'ใส่จำนวนเต็ม 0–999');
+  if (data.price_per_day === '' || !(Number(data.price_per_day) >= 0) || Number(data.price_per_day) > 999999)
+    return fieldError('if-price', 'ใส่ค่าเช่าเป็นตัวเลข 0–999,999');
+  if (data.deposit === '' || !(Number(data.deposit) >= 1) || Number(data.deposit) > 999999)
+    return fieldError('if-deposit', 'ใส่มัดจำเป็นตัวเลข 1–999,999');
+  const nums = { price_per_day: Number(data.price_per_day), deposit: Number(data.deposit), quantity: q };
+
+  let payload;
+  if (i) {
+    payload = {};
+    for (const k of ['name', 'category', 'description', 'status'])
+      if (data[k] !== String(i[k] ?? '')) payload[k] = data[k];
+    for (const k of Object.keys(nums)) if (nums[k] !== Number(i[k])) payload[k] = nums[k];
+    if (!Object.keys(payload).length) { closeDrawer(true); toast('ไม่มีข้อมูลที่เปลี่ยนแปลง', 'info'); return; }
+    if ('quantity' in payload && q < activeRentalCount(id)) {
+      const c = await askConfirm({
+        title: 'จำนวนน้อยกว่าที่ถูกจองไว้',
+        message: `ตอนนี้มีการจอง/เช่าค้างอยู่ ${activeRentalCount(id)} รายการ — ระบบจะไม่ยกเลิกให้อัตโนมัติ แต่ลูกค้าจะจองเพิ่มไม่ได้จนกว่าจะว่าง`,
+        confirmText: 'บันทึกต่อ'
+      });
+      if (!c.ok) return;
+    }
+  } else payload = { ...data, ...nums };
+
+  await runAction(byId('if-save'), 'กำลังบันทึก…', async () => {
+    let picFailed = false;
+    if (i) await adminApi('PATCH', `/api/admin/instruments/${encodeURIComponent(id)}`, payload);
+    else {
+      const res = await adminApi('POST', '/api/admin/instruments', payload);
+      // รูปที่เลือกไว้ตอนเพิ่มใหม่ → อัปโหลดหลังได้ id ของเครื่องแล้ว
+      if (INST_PIC.file) {
+        const form = new FormData();
+        form.append('image', INST_PIC.file, INST_PIC.file.name);
+        await adminApi('PUT', `/api/admin/instruments/${encodeURIComponent(res.id)}/image`, form).catch(() => { picFailed = true; });
+      }
+    }
+    if (picFailed) toast(`เพิ่ม ${data.name} แล้ว แต่อัปโหลดรูปไม่สำเร็จ — กด "แก้ไข" เพื่อใส่รูปอีกครั้ง`, 'info');
+    else toast(i ? `บันทึก ${data.name} แล้ว` : `เพิ่ม ${data.name} แล้ว ลูกค้าเห็นในหน้าเช่าเครื่องทันที`);
+    closeDrawer(true);
+    await loadAdmin({ quiet: true });
+  });
 }
 
 // ---------- ห้องซ้อม ----------

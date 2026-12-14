@@ -10,12 +10,15 @@ const bookingRoutes = require('./routes/bookings');
 const adminRoutes   = require('./routes/admin');
 const notifyRoutes  = require('./routes/notifications');
 const popupRoutes   = require('./routes/popup');
+const rentalRoutes  = require('./routes/rentals');
+const adminRentalRoutes = require('./routes/adminRentals');
 const { expireStaleBookings } = require('./config/expireBookings');
+const { expireStaleRentals, MAX_RENTAL_DAYS, MAX_ADVANCE_DAYS } = require('./config/rentals');
 const { migrate } = require('./config/migrate');
-const { filesRouter, SLIP_DIR, ANNOUNCE_DIR, POPUP_DIR, PAYMENT_DIR } = require('./config/fileStore');
+const { filesRouter, SLIP_DIR, ANNOUNCE_DIR, POPUP_DIR, PAYMENT_DIR, INSTRUMENT_DIR } = require('./config/fileStore');
 
 // โฟลเดอร์สำเนาไฟล์อัปโหลดไม่ได้อยู่ใน git — สร้างให้เองเมื่อรันบนเครื่อง/เซิร์ฟเวอร์ใหม่
-for (const dir of [SLIP_DIR, ANNOUNCE_DIR, POPUP_DIR, PAYMENT_DIR]) fs.mkdirSync(dir, { recursive: true });
+for (const dir of [SLIP_DIR, ANNOUNCE_DIR, POPUP_DIR, PAYMENT_DIR, INSTRUMENT_DIR]) fs.mkdirSync(dir, { recursive: true });
 const db = require('./config/db');
 
 // ไม่มี JWT_SECRET = ไม่มีใคร login ได้ — หยุดพร้อมบอกสาเหตุ ดีกว่าเปิดเว็บที่พังแบบเงียบ ๆ
@@ -50,20 +53,27 @@ app.get('/api/health', async (req, res) => {
 // ค่าที่หน้าเว็บต้องรู้: เวลาเปิด-ปิด กติกาการจอง และช่องทางโอนเงิน (ตั้งใน .env — ไม่ตั้งก็ไม่แสดง)
 const { OPEN_HOUR, CLOSE_HOUR, MAX_DURATION_HRS } = require('./config/booking-rules');
 const { SLIP_DEADLINE_MINUTES } = require('./config/expireBookings');
-app.get('/api/config', (req, res) => {
+const { getSiteSettings, DEFAULT_THEME } = require('./config/siteSettings');
+app.get('/api/config', async (req, res) => {
   const env = k => String(process.env[k] || '').trim();
+  // ช่องทางติดต่อ + สีธีม (แอดมินตั้งในหน้าเว็บ) — อ่านฐานข้อมูลไม่ได้ก็ยังเปิดเว็บได้ด้วยค่าเริ่มต้น
+  let site = { contact: { phone: env('SHOP_PHONE'), line: env('SHOP_LINE') }, theme_color: DEFAULT_THEME };
+  try { site = await getSiteSettings(); } catch (err) { console.error('site settings:', err.message); }
   res.json({
     open_hour: OPEN_HOUR,
     close_hour: CLOSE_HOUR,
     max_duration_hrs: MAX_DURATION_HRS,
     slip_deadline_minutes: SLIP_DEADLINE_MINUTES,
+    max_rental_days: MAX_RENTAL_DAYS,
+    max_rental_advance_days: MAX_ADVANCE_DAYS,
     payment: {
       bank: env('PAYMENT_BANK'),
       account_no: env('PAYMENT_ACCOUNT_NO'),
       account_name: env('PAYMENT_ACCOUNT_NAME'),
       promptpay: env('PAYMENT_PROMPTPAY')
     },
-    contact: { phone: env('SHOP_PHONE'), line: env('SHOP_LINE') },
+    contact: site.contact,
+    theme_color: site.theme_color,
     email_enabled: !!env('SMTP_HOST')
   });
 });
@@ -72,6 +82,9 @@ app.get('/api/config', (req, res) => {
 app.use('/api/auth',     authRoutes);
 app.use('/api/rooms',    roomRoutes);
 app.use('/api/bookings', bookingRoutes);
+app.use('/api/rentals',  rentalRoutes);
+app.use('/api/admin',    adminRentalRoutes);   // /api/admin/rentals, /api/admin/instruments
+app.use('/api/admin',    require('./routes/adminSite'));   // /api/admin/site-settings (ช่องทางติดต่อ + สีธีม)
 app.use('/api/admin',    adminRoutes);
 app.use('/api/notifications', notifyRoutes);
 app.use('/api/popup',    popupRoutes);
@@ -88,6 +101,7 @@ app.get('*', (req, res) => {
 // ตรวจการจองที่ไม่อัปโหลดสลิปเกินเวลาทุก 1 นาที
 function runExpireJob() {
   expireStaleBookings().catch(err => console.error('Expire job failed:', err.message));
+  expireStaleRentals().catch(err => console.error('Expire rentals job failed:', err.message));
 }
 
 // เตรียมตารางให้พร้อมก่อน แล้วค่อยเปิดรับผู้ใช้ (ฐานข้อมูลใหม่บนคลาวด์จะถูกสร้างตารางให้อัตโนมัติ)
